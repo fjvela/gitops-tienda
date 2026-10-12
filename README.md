@@ -1,0 +1,77 @@
+# gitops-tienda
+
+El repositorio de ejemplos de *Entrega y gobierno del cambio en Kubernetes*.
+Aquí viven los manifiestos de la tienda —`web`, `api`, `db`, `cache` y el
+resto— y lo que el libro monta encima de ellos, capítulo a capítulo. El código
+de la tienda vive en otro repositorio: aquí solo hay manifiestos.
+
+## Un commit por capítulo
+
+Cada capítulo que cambia el repositorio deja un commit cuyo asunto es el título
+del capítulo, con el repositorio tal como lo deja su última página. Un capítulo
+que no lo cambia no tiene commit: su estado es el del anterior.
+
+| Capítulo | Qué añade al repositorio |
+|---|---|
+| *El problema, no la solución* | Los manifiestos con los que se desplegó la tienda, en `k8s/`: once ficheros numerados y `opcional/`. Es el primer commit, y todavía no hay nada más. |
+
+## Cómo ver el estado de un capítulo
+
+```sh
+git log --oneline --reverse      # un commit por capítulo, en orden
+git switch --detach <commit>     # el repositorio como lo deja ese capítulo
+git switch main                  # de vuelta al final
+```
+
+Cuando existan las etiquetas, que las crea `hack/etiquetar.sh`, cada capítulo
+que cambia el repositorio tiene la suya, `cap/NN-<nombre>`, con el número del
+capítulo en el libro. El capítulo 1 no tiene: el repositorio nace en el 2.
+
+```sh
+git tag -l 'cap/*'
+git switch --detach cap/02-yaml-plano
+```
+
+## Las imágenes
+
+`tienda/api:2.1.0` y las demás `tienda/*` son nombres del libro y no existen en
+ningún registro. Las publicadas de verdad son estas, y cada una se construyó
+una sola vez, así que su `digest` no cambia:
+
+| En los manifiestos | Publicada |
+|---|---|
+| `tienda/web:1.4.2` | `ghcr.io/fjvela/tienda-web:1.4.2` |
+| `tienda/web:1.5.0` | `ghcr.io/fjvela/tienda-web:1.5.0` |
+| `tienda/api:2.1.0` | `ghcr.io/fjvela/tienda-api:2.1.0` |
+| `tienda/api:2.2.0` | `ghcr.io/fjvela/tienda-api:2.2.0` |
+| `tienda/reports:1.0.3` | `ghcr.io/fjvela/tienda-reports:1.0.3` |
+| `tienda/holgazan:0.9.0` | `ghcr.io/fjvela/tienda-holgazan:0.9.0` |
+
+`postgres:16-alpine`, `redis:7-alpine` y `fluent/fluent-bit:3.0` son las
+públicas de siempre. `tienda/recomendador:1.0.0` no existe en ningún sitio, y
+da igual: sin una GPU el `recomendador` se queda en `Pending` y el kubelet ni
+llega a pedirla.
+
+## Comprobar sin clúster
+
+`.github/workflows/validar.yaml` renderiza todo lo que haya en el árbol —cada
+directorio con `kustomization.yaml` con `kustomize build`, cada chart con
+`helm template`, y los directorios de YAML plano tal cual— y lo pasa por
+`kubeconform`. A mano, con lo que hay hoy:
+
+```sh
+kubeconform -strict -summary k8s/*.yaml
+```
+
+## En qué se aparta del libro
+
+- **El primer commit no se llama como en el libro.** El libro lo crea con el
+  mensaje «La tienda, tal cual está desplegada»; aquí es «Los manifiestos de la
+  tienda, tal cual se desplegaron». El contenido es el mismo.
+- **`k8s/` va por delante del repositorio de *Kubernetes 101* en tres
+  detalles**, porque el libro los da por hechos: el Service `api` escucha en el
+  80 (`web` llama a `http://api`); `web-config` lleva el `nginx.conf` que `web`
+  monta con `subPath`, en lugar de `APP_PORT`; y el Namespace `tienda` fija
+  `enforce-version` y `warn-version` a `v1.36`, que es lo que hace que el aviso
+  de Pod Security diga `restricted:v1.36`. Con el Service en el 80, la ruta de
+  `opcional/gateway.yaml` apunta al 80.

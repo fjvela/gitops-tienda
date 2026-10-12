@@ -1,0 +1,78 @@
+# Renderiza todo lo que hay en el repositorio y lo valida contra el esquema de
+# la API, sin clúster: lo que la protección de `main` exige antes del merge.
+name: validar
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  KUSTOMIZE_VERSION: v5.7.1
+  HELM_VERSION: v4.0.5
+  KUBECONFORM_VERSION: v0.7.0
+
+jobs:
+  validar:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Instalar kustomize, Helm y kubeconform
+        run: |
+          mkdir -p "$HOME/bin" && echo "$HOME/bin" >> "$GITHUB_PATH"
+          curl -fsSL "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2F${KUSTOMIZE_VERSION}/kustomize_${KUSTOMIZE_VERSION}_linux_amd64.tar.gz" \
+            | tar -xz -C "$HOME/bin" kustomize
+          curl -fsSL "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" \
+            | tar -xz -C "$HOME/bin" --strip-components=1 linux-amd64/helm
+          curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+            | tar -xz -C "$HOME/bin" kubeconform
+
+      - name: Renderizar y validar
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          salida=$(mktemp -d)
+          nombre() { echo "$1" | sed 's|^\./||; s|[/.]|_|g'; }
+
+          # 1. Cada directorio con kustomization. Los `kind: Component` no se
+          #    construyen solos: se validan dentro del overlay que los incluye.
+          for k in $(find . -path ./.git -prune -o \( -name kustomization.yaml -o -name kustomization.yml -o -name Kustomization \) -print | sort); do
+            dir=$(dirname "$k")
+            grep -q '^kind: Component' "$k" && continue
+            echo "kustomize build $dir"
+            kustomize build --enable-helm "$dir" > "$salida/k-$(nombre "$dir").yaml"
+          done
+
+          # 2. Cada chart, con sus values por entorno. Los library charts no se
+          #    instalan: se empaquetan en charts/ de quien los declara, que es lo
+          #    que haría `helm dependency build` contra el registro de verdad.
+          for c in $(find charts -mindepth 2 -maxdepth 2 -name Chart.yaml 2>/dev/null | sort); do
+            dir=$(dirname "$c"); chart=$(basename "$dir")
+            grep -q '^type: library' "$c" && continue
+            for lib in $(grep -l '^type: library' charts/*/Chart.yaml); do
+              libdir=$(dirname "$lib")
+              grep -q "name: $(basename "$libdir")\$" "$c" && helm package "$libdir" -d "$dir/charts" >/dev/null
+            done
+            for v in values.yaml $(cd "$dir" && ls values-*.yaml 2>/dev/null); do
+              echo "helm template $dir -f $v"
+              helm template "$chart" "$dir" -n "$chart" --include-crds -f "$dir/$v" > "$salida/h-$chart-$v"
+            done
+          done
+
+          # 3. Los directorios de YAML plano, sin kustomization: k8s/, argocd/…
+          sueltos=$(find . -name '*.yaml' -not -path './.git/*' -not -path './.github/*' -not -path './charts/*' -exec dirname {} \; | sort -u \
+            | while read -r d; do
+                [ -e "$d/kustomization.yaml" ] || [ -e "$d/kustomization.yml" ] || [ -e "$d/Kustomization" ] || ls "$d"/*.yaml
+              done)
+
+          # 4. Todo contra el esquema: el de Kubernetes y, para las CRDs (Argo CD,
+          #    Flux, Gateway API), el catálogo de datreeio. Lo que no tenga
+          #    esquema en ninguno de los dos se cuenta como `Skipped`.
+          kubeconform -strict -ignore-missing-schemas -summary \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            "$salida"/*.yaml $sueltos
