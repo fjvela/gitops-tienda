@@ -4,6 +4,7 @@ resources:
   - ../../base
   - 91-escalado.yaml            # el HPA de api solo existe en pro
   - httproute.yaml              # la ruta de la tienda, desde el Gateway de plataforma
+  - api-canary.yaml             # la candidata: un ejemplo aislado, solo en pro
 images:
   - name: tienda/web
     newTag: 1.4.2
@@ -26,6 +27,22 @@ replacements:
           - spec.template.metadata.labels.[app.kubernetes.io/version]
         options:
           create: true          # si la etiqueta no existe, la crea
+  # api-canary va al revés. El images de arriba reescribe a 2.1.0 todo lo que
+  # use tienda/api, la candidata incluida, y replacements corre después que
+  # images: aquí la versión que manda es la de su etiqueta.
+  - source:
+      kind: Deployment
+      name: api-canary
+      fieldPath: metadata.labels.[app.kubernetes.io/version]
+    targets:
+      - select:
+          kind: Deployment
+          name: api-canary
+        fieldPaths:
+          - spec.template.spec.containers.[name=api].image
+        options:
+          delimiter: ":"
+          index: 1
 patches:
   - target:
       kind: Deployment

@@ -24,6 +24,7 @@ que no lo cambia no tiene commit: su estado es el del anterior.
 | *Flux* | Nace `flux/`: lo que deja `flux bootstrap` en `flux/flux-system/` (Flux 2.9.6, con los controladores de imágenes), el `GitRepository` `gitops-tienda`, las `Kustomization` `plataforma` (sobre `flux/plataforma/`, que da a cada chart de `plataforma/` su `HelmRelease`) y `tienda-pro`, los avisos (`notificaciones.yaml`) y el `HelmRelease` `tienda`, que está en la carpeta pero no en la lista que aplica `flux/kustomization.yaml`. |
 | *Argo CD frente a Flux* | Nada: no tiene commit. `argocd/` y `flux/` conviven a propósito sobre la misma tienda. |
 | *Hablar con el motor* | Nada: no tiene commit. Es el capítulo de la línea de comandos. |
+| *Las estrategias y su precio* | El `HTTPRoute` de `entornos/pro/` reparte `/api` por peso, 90 a `api` y 10 a `api-canary`, la candidata: un ejemplo aislado con su Deployment de `tienda/api:2.2.0` y su Service, solo en `pro`. |
 
 ## Cómo ver el estado de un capítulo
 
@@ -111,6 +112,12 @@ que se registran en Argo CD con `argocd cluster add`.
   `enforce-version` y `warn-version` a `v1.36`, que es lo que hace que el aviso
   de Pod Security diga `restricted:v1.36`. Con el Service en el 80, la ruta de
   `opcional/gateway.yaml` apunta al 80.
+- **`api-canary` lleva un `replacements` que el libro no enseña.** El `images`
+  de `entornos/pro/` reescribe a `2.1.0` todo lo que use `tienda/api`, la
+  candidata incluida, y entonces el 10 % iría a la misma versión que el 90 %.
+  `replacements` corre después que `images`, así que en `pro` la etiqueta de
+  imagen de `api-canary` sale de su `app.kubernetes.io/version`, al revés que
+  la de `api`.
 - **El registro de `comun` no existe.** `charts/tienda` depende de
   `oci://registro.example.com/charts`, como en el libro, y por eso
   `helm dependency build` falla. Para renderizarlo, empaqueta antes

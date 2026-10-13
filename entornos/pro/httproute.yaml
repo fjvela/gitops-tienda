@@ -1,5 +1,6 @@
 # La ruta de la tienda: lo que entra por el Gateway de `plataforma` y va a
-# `api` o a `web`. Vive en el overlay de producción, no en la base.
+# `api` o a `web`. Vive en el overlay de producción, no en la base: el peso
+# de `api-canary` viajaría desde la base a dev y a pre, donde no existe.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -29,7 +30,12 @@ spec:
           group: ""
           kind: Service
           port: 80
-          weight: 1
+          weight: 90        # no es un porcentaje: es una proporción
+        - name: api-canary
+          group: ""
+          kind: Service
+          port: 80
+          weight: 10
     - matches:
         - path:
             type: PathPrefix
