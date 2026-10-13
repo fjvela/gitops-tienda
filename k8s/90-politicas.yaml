@@ -4,6 +4,8 @@ kind: ResourceQuota
 metadata:
   name: compute-resources
   namespace: tienda
+  labels:
+    app.kubernetes.io/part-of: tienda
 spec:
   hard:
     # La suma real del sistema son 4,2 CPU. 6 deja margen sin dejar la puerta abierta.
@@ -17,6 +19,8 @@ kind: ResourceQuota
 metadata:
   name: object-counts
   namespace: tienda
+  labels:
+    app.kubernetes.io/part-of: tienda
 spec:
   hard:
     pods: "20"
@@ -30,6 +34,8 @@ kind: LimitRange
 metadata:
   name: default-resource-limits
   namespace: tienda
+  labels:
+    app.kubernetes.io/part-of: tienda
 spec:
   limits:
     - type: Container
@@ -54,6 +60,8 @@ kind: NetworkPolicy
 metadata:
   name: db-solo-desde-api
   namespace: tienda
+  labels:
+    app.kubernetes.io/part-of: tienda
 spec:
   podSelector:
     matchLabels:
@@ -81,6 +89,8 @@ kind: NetworkPolicy
 metadata:
   name: cache-solo-desde-api
   namespace: tienda
+  labels:
+    app.kubernetes.io/part-of: tienda
 spec:
   podSelector:
     matchLabels:

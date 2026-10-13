@@ -6,6 +6,9 @@ metadata:
   name: web
   namespace: tienda
   labels:
+    app.kubernetes.io/name: web
+    app.kubernetes.io/instance: web-tienda
+    app.kubernetes.io/component: frontend
     app.kubernetes.io/part-of: tienda
 spec:
   ingressClassName: nginx

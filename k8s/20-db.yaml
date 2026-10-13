@@ -7,6 +7,8 @@ metadata:
   labels:
     app: db
     app.kubernetes.io/name: db
+    app.kubernetes.io/instance: db-tienda
+    app.kubernetes.io/component: database
     app.kubernetes.io/part-of: tienda
 spec:
   clusterIP: None          # headless: cada réplica es direccionable por su nombre
@@ -23,6 +25,9 @@ metadata:
   namespace: tienda
   labels:
     app.kubernetes.io/name: db
+    app.kubernetes.io/instance: db-tienda
+    app.kubernetes.io/version: "16"
+    app.kubernetes.io/component: database
     app.kubernetes.io/part-of: tienda
 spec:
   serviceName: db
@@ -36,6 +41,9 @@ spec:
       labels:
         app: db
         app.kubernetes.io/name: db
+        app.kubernetes.io/instance: db-tienda
+        app.kubernetes.io/version: "16"
+        app.kubernetes.io/component: database
         app.kubernetes.io/part-of: tienda
     spec:
       securityContext:

@@ -6,6 +6,8 @@ metadata:
   namespace: tienda
   labels:
     app.kubernetes.io/name: api
+    app.kubernetes.io/instance: api-tienda
+    app.kubernetes.io/component: backend
     app.kubernetes.io/part-of: tienda
 # api no habla con la API de Kubernetes: no necesita token montado.
 automountServiceAccountToken: false
@@ -18,6 +20,8 @@ metadata:
   labels:
     app: api
     app.kubernetes.io/name: api
+    app.kubernetes.io/instance: api-tienda
+    app.kubernetes.io/component: backend
     app.kubernetes.io/part-of: tienda
 spec:
   type: ClusterIP
@@ -35,17 +39,23 @@ metadata:
   namespace: tienda
   labels:
     app.kubernetes.io/name: api
+    app.kubernetes.io/instance: api-tienda
+    app.kubernetes.io/version: "2.1.0"   # la misma cifra que image, a mano
+    app.kubernetes.io/component: backend
     app.kubernetes.io/part-of: tienda
 spec:
   replicas: 2
   selector:
     matchLabels:
-      app: api
+      app: api                           # inmutable: corto y sin prefijo
   template:
     metadata:
       labels:
         app: api
         app.kubernetes.io/name: api
+        app.kubernetes.io/instance: api-tienda
+        app.kubernetes.io/version: "2.1.0"   # otra vez, para los Pods
+        app.kubernetes.io/component: backend
         app.kubernetes.io/part-of: tienda
     spec:
       serviceAccountName: api-sa
@@ -65,8 +75,8 @@ spec:
           image: tienda/api:2.1.0
           imagePullPolicy: IfNotPresent
           ports:
-            - containerPort: 8080
-              name: http
+            - name: http
+              containerPort: 8080
           env:
             - name: DB_HOST
               value: "db"

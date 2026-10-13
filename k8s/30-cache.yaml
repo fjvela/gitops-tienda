@@ -7,6 +7,8 @@ metadata:
   labels:
     app: cache
     app.kubernetes.io/name: cache
+    app.kubernetes.io/instance: cache-tienda
+    app.kubernetes.io/component: cache
     app.kubernetes.io/part-of: tienda
 spec:
   selector:
@@ -23,6 +25,9 @@ metadata:
   namespace: tienda
   labels:
     app.kubernetes.io/name: cache
+    app.kubernetes.io/instance: cache-tienda
+    app.kubernetes.io/version: "7"
+    app.kubernetes.io/component: cache
     app.kubernetes.io/part-of: tienda
 spec:
   replicas: 3
@@ -34,6 +39,9 @@ spec:
       labels:
         app: cache
         app.kubernetes.io/name: cache
+        app.kubernetes.io/instance: cache-tienda
+        app.kubernetes.io/version: "7"
+        app.kubernetes.io/component: cache
         app.kubernetes.io/part-of: tienda
     spec:
       # Una réplica por nodo. Sin esto, nada impide que las tres caigan juntas.

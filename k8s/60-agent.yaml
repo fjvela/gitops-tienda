@@ -7,6 +7,8 @@ metadata:
   namespace: plataforma
   labels:
     app.kubernetes.io/name: agent
+    app.kubernetes.io/instance: agent-tienda
+    app.kubernetes.io/component: logging
     app.kubernetes.io/part-of: tienda
 ---
 # Puede leer los Pods de `tienda` para etiquetar los logs con su origen.
@@ -16,6 +18,11 @@ kind: Role
 metadata:
   name: lector-pods
   namespace: tienda
+  labels:
+    app.kubernetes.io/name: agent
+    app.kubernetes.io/instance: agent-tienda
+    app.kubernetes.io/component: logging
+    app.kubernetes.io/part-of: tienda
 rules:
   - apiGroups: [""]
     resources: ["pods"]
@@ -26,6 +33,11 @@ kind: RoleBinding
 metadata:
   name: agent-lector-pods
   namespace: tienda
+  labels:
+    app.kubernetes.io/name: agent
+    app.kubernetes.io/instance: agent-tienda
+    app.kubernetes.io/component: logging
+    app.kubernetes.io/part-of: tienda
 subjects:
   - kind: ServiceAccount
     name: agent-sa
@@ -40,6 +52,11 @@ kind: ConfigMap
 metadata:
   name: agent-config
   namespace: plataforma
+  labels:
+    app.kubernetes.io/name: agent
+    app.kubernetes.io/instance: agent-tienda
+    app.kubernetes.io/component: logging
+    app.kubernetes.io/part-of: tienda
 data:
   fluent-bit.conf: |
     [SERVICE]
@@ -71,6 +88,9 @@ metadata:
   namespace: plataforma
   labels:
     app.kubernetes.io/name: agent
+    app.kubernetes.io/instance: agent-tienda
+    app.kubernetes.io/version: "3.0"
+    app.kubernetes.io/component: logging
     app.kubernetes.io/part-of: tienda
 spec:
   selector:
@@ -81,6 +101,9 @@ spec:
       labels:
         app: agent
         app.kubernetes.io/name: agent
+        app.kubernetes.io/instance: agent-tienda
+        app.kubernetes.io/version: "3.0"
+        app.kubernetes.io/component: logging
         app.kubernetes.io/part-of: tienda
     spec:
       serviceAccountName: agent-sa

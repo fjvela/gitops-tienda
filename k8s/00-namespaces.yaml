@@ -5,6 +5,7 @@ metadata:
   name: tienda
   labels:
     proyecto: tienda
+    app.kubernetes.io/part-of: tienda
     pod-security.kubernetes.io/enforce: baseline
     pod-security.kubernetes.io/enforce-version: v1.36
     # enforce y warn a propósito con niveles distintos: `baseline` es lo que se
@@ -19,6 +20,7 @@ kind: Namespace
 metadata:
   name: plataforma
   labels:
+    app.kubernetes.io/part-of: tienda
     pod-security.kubernetes.io/enforce: privileged
 ---
 # `observabilidad` queda reservado para Prometheus, Grafana y Loki, que este
@@ -30,5 +32,6 @@ kind: Namespace
 metadata:
   name: observabilidad
   labels:
+    app.kubernetes.io/part-of: tienda
     pod-security.kubernetes.io/enforce: baseline
     pod-security.kubernetes.io/warn: restricted

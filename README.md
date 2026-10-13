@@ -14,6 +14,7 @@ que no lo cambia no tiene commit: su estado es el del anterior.
 | Capítulo | Qué añade al repositorio |
 |---|---|
 | *El problema, no la solución* | Los manifiestos con los que se desplegó la tienda, en `k8s/`: once ficheros numerados y `opcional/`. Es el primer commit, y todavía no hay nada más. |
+| *Empaquetar: YAML plano* | El primer cambio que entra por pull request: las etiquetas `app.kubernetes.io/*` en todo `k8s/`, salvo la plantilla del Job `backups`, que es inmutable. Desde aquí `api` lleva su versión en tres sitios de `40-api.yaml`. El pull request que la sube a `2.2.0` se queda abierto y no está en la historia. |
 
 ## Cómo ver el estado de un capítulo
 

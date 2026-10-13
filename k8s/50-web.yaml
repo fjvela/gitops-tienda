@@ -7,6 +7,8 @@ metadata:
   labels:
     app: web
     app.kubernetes.io/name: web
+    app.kubernetes.io/instance: web-tienda
+    app.kubernetes.io/component: frontend
     app.kubernetes.io/part-of: tienda
 spec:
   type: ClusterIP
@@ -24,6 +26,9 @@ metadata:
   namespace: tienda
   labels:
     app.kubernetes.io/name: web
+    app.kubernetes.io/instance: web-tienda
+    app.kubernetes.io/version: "1.4.2"
+    app.kubernetes.io/component: frontend
     app.kubernetes.io/part-of: tienda
 spec:
   replicas: 3
@@ -40,6 +45,9 @@ spec:
       labels:
         app: web
         app.kubernetes.io/name: web
+        app.kubernetes.io/instance: web-tienda
+        app.kubernetes.io/version: "1.4.2"
+        app.kubernetes.io/component: frontend
         app.kubernetes.io/part-of: tienda
     spec:
       securityContext:
@@ -98,6 +106,11 @@ kind: PodDisruptionBudget
 metadata:
   name: web-pdb
   namespace: tienda
+  labels:
+    app.kubernetes.io/name: web
+    app.kubernetes.io/instance: web-tienda
+    app.kubernetes.io/component: frontend
+    app.kubernetes.io/part-of: tienda
 spec:
   minAvailable: 2
   # AlwaysAllow: si un Pod no está Ready, no cuenta como disponible y se puede

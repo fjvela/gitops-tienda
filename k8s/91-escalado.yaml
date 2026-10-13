@@ -4,6 +4,11 @@ kind: HorizontalPodAutoscaler
 metadata:
   name: api-hpa
   namespace: tienda
+  labels:
+    app.kubernetes.io/name: api
+    app.kubernetes.io/instance: api-tienda
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/part-of: tienda
 spec:
   scaleTargetRef:
     apiVersion: apps/v1

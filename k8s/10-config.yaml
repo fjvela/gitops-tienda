@@ -6,6 +6,8 @@ metadata:
   namespace: tienda
   labels:
     app.kubernetes.io/name: web
+    app.kubernetes.io/instance: web-tienda
+    app.kubernetes.io/component: frontend
     app.kubernetes.io/part-of: tienda
 data:
   APP_ENV: "production"
