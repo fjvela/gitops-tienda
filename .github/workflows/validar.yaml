@@ -44,7 +44,9 @@ jobs:
             dir=$(dirname "$k")
             grep -q '^kind: Component' "$k" && continue
             echo "kustomize build $dir"
-            kustomize build --enable-helm "$dir" > "$salida/k-$(nombre "$dir").yaml"
+            # flux/ se construye como lo construye Flux: sin restricción de carga.
+            restr=; case "$dir" in ./flux/*) restr="--load-restrictor LoadRestrictionsNone" ;; esac
+            kustomize build --enable-helm $restr "$dir" > "$salida/k-$(nombre "$dir").yaml"
           done
 
           # 2. Cada chart, con sus values por entorno. Los library charts no se

@@ -1,0 +1,30 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: tienda
+  namespace: flux-system
+spec:
+  interval: 10m
+  releaseName: tienda
+  targetNamespace: tienda
+  storageNamespace: tienda        # para que helm list -n tienda la vea
+  chart:
+    spec:
+      chart: ./charts/tienda
+      sourceRef:
+        kind: GitRepository
+        name: gitops-tienda
+      reconcileStrategy: Revision # nuevo chart en cada commit, no solo al subir versión
+      valuesFiles:                # rutas desde la raíz del repositorio
+        - ./charts/tienda/values.yaml
+        - ./charts/tienda/values-pro.yaml
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3                  # agotados, la release se queda en fallo
+  driftDetection:
+    mode: enabled
+  test:
+    enable: false

@@ -21,6 +21,9 @@ que no lo cambia no tiene commit: su estado es el del anterior.
 | *Estructura de repositorios* | La forma definitiva: un `CODEOWNERS` que dice quién aprueba cada carpeta, un `.gitignore` con sus patrones anclados y `plataforma/`, que nace casi vacía, con las CRDs de Gateway API y la entrada de la tienda (la `GatewayClass` y el `Gateway`). El `HTTPRoute` `tienda` pasa a `entornos/pro/`, y `base/opcional/` desaparece. |
 | *Argo CD* | Nace `argocd/`: el `AppProject` `tienda` (`proyecto-tienda.yaml`) y la `Application` `tienda-pro` sobre `entornos/pro/`, ya con `automated`, `prune` y `selfHeal`. En `base/`, el Job `backups` pasa a ser un hook `PreSync`. Argo CD se instala a mano, fuera del repositorio. |
 | *ApplicationSet* | Nacen `entornos/dev/` (una réplica de `web`, `api` y `cache`, `db` sin disco y sin el hook de `backups`) y `entornos/pre/` (dos, dos y tres), los dos con `api` en `2.2.0`, y sus `values-dev.yaml` y `values-pre.yaml` en el chart. En `argocd/`, el `ApplicationSet` `tienda-entornos` fabrica las tres `Application`, con su `syncPolicy` fuera de la comparación para poder pausarlas a mano, y sustituye a `tienda-pro.yaml`; `tienda-pr` (sobre `entornos/pr/`, que es `dev` sin sus objetos Namespace ni `agent`, y con las etiquetas de Pod Security en `managedNamespaceMetadata`) fabrica un entorno por pull request, y el `AppProject` admite `dev`, `pre` y los Namespaces `tienda-pr-*`. |
+| *Flux* | Nace `flux/`: lo que deja `flux bootstrap` en `flux/flux-system/` (Flux 2.9.6, con los controladores de imágenes), el `GitRepository` `gitops-tienda`, las `Kustomization` `plataforma` (sobre `flux/plataforma/`, que da a cada chart de `plataforma/` su `HelmRelease`) y `tienda-pro`, los avisos (`notificaciones.yaml`) y el `HelmRelease` `tienda`, que está en la carpeta pero no en la lista que aplica `flux/kustomization.yaml`. |
+| *Argo CD frente a Flux* | Nada: no tiene commit. `argocd/` y `flux/` conviven a propósito sobre la misma tienda. |
+| *Hablar con el motor* | Nada: no tiene commit. Es el capítulo de la línea de comandos. |
 
 ## Cómo ver el estado de un capítulo
 
@@ -84,6 +87,14 @@ diff -u <(kustomize build base) <(kustomize build entornos/pro)   # lo que pro t
 helm package charts/comun -d charts/tienda/charts                 # el registro de comun es ficticio
 helm template tienda charts/tienda -n tienda -f charts/tienda/values-pro.yaml
 ```
+
+## Lo que no está en el repositorio
+
+Las credenciales no entran en Git, y hay que crearlas a mano en el clúster:
+`github-token` (el generador de pull requests de `tienda-pr`), y en Flux
+`flux-system` (la clave que crea `flux bootstrap`), `gitops-tienda-auth`,
+`slack-webhook` y `github-webhook-token`. Lo mismo los clústeres `dev` y `pre`,
+que se registran en Argo CD con `argocd cluster add`.
 
 ## En qué se aparta del libro
 

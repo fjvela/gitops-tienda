@@ -1,0 +1,29 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: tienda-pro
+  namespace: flux-system
+spec:
+  interval: 10m                   # cada cuánto se compara con el clúster
+  retryInterval: 2m
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: gitops-tienda
+  path: ./entornos/pro
+  prune: true                     # lo que sale del repositorio sale del clúster
+  dependsOn:
+    - name: plataforma            # primero las CRDs, luego quien las usa
+  healthChecks:                   # Ready solo cuando estos tres lo estén
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: web
+      namespace: tienda
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: api
+      namespace: tienda
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: cache
+      namespace: tienda

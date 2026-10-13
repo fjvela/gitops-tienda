@@ -1,0 +1,12 @@
+# Lo que aplica la Kustomization flux-system, que reconcilia esta carpeta.
+# helmrelease-tienda.yaml no está en la lista a propósito: es la alternativa a
+# tienda-pro.yaml, no un añadido. Para pasar al chart entra uno y sale el otro,
+# nunca los dos a la vez.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - flux-system
+  - gitrepository.yaml
+  - plataforma.yaml
+  - tienda-pro.yaml
+  - notificaciones.yaml

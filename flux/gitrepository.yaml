@@ -1,0 +1,12 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: gitops-tienda
+  namespace: flux-system
+spec:
+  interval: 1m                    # cada cuánto se pregunta a GitHub
+  url: https://github.com/fjvela/gitops-tienda
+  ref:
+    branch: main                  # o tag, semver, commit
+  secretRef:
+    name: gitops-tienda-auth      # token de solo lectura

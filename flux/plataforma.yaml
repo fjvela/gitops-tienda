@@ -1,0 +1,13 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: plataforma
+  namespace: flux-system
+spec:
+  interval: 10m
+  sourceRef:
+    kind: GitRepository
+    name: gitops-tienda
+  path: ./flux/plataforma         # plataforma/ con un HelmRelease por chart
+  prune: true
+  wait: true                      # espera a todo lo que aplica, sin lista

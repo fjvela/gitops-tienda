@@ -1,0 +1,45 @@
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Provider
+metadata:
+  name: slack-tienda
+  namespace: flux-system
+spec:
+  type: slack
+  channel: tienda-despliegues
+  secretRef:
+    name: slack-webhook           # la URL del webhook, en la clave address
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Alert
+metadata:
+  name: tienda-errores
+  namespace: flux-system
+spec:
+  providerRef:
+    name: slack-tienda
+  eventSeverity: error            # solo lo que falla; con info, cada apply
+  eventSources:
+    - kind: GitRepository
+      name: gitops-tienda
+    - kind: Kustomization
+      name: tienda-pro
+    - kind: HelmRelease
+      name: tienda
+---
+# El webhook de entrada: GitHub avisa de cada push y el GitRepository se
+# consulta en el acto, sin esperar a su interval. La ruta sale en
+# status.webhookPath, y la sirve el Service webhook-receiver de flux-system.
+apiVersion: notification.toolkit.fluxcd.io/v1
+kind: Receiver
+metadata:
+  name: github-gitops-tienda
+  namespace: flux-system
+spec:
+  type: github
+  events:
+    - push
+  secretRef:
+    name: github-webhook-token    # el token con el que GitHub firma la llamada
+  resources:
+    - kind: GitRepository
+      name: gitops-tienda

@@ -1,0 +1,8 @@
+# Lo que aplica la Kustomization plataforma de Flux. El kustomize-controller
+# no ejecuta helmCharts: cada chart de plataforma/ es aquí un HelmRelease,
+# y lo demás se toma de plataforma/ tal cual. Flux construye sin
+# restricción de carga, y por eso puede nombrar ficheros de fuera.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../plataforma/gateway-api
