@@ -1,0 +1,14 @@
+# charts/tienda/values-dev.yaml — solo lo que difiere de values.yaml
+web:
+  appEnv: development
+  tag: "1.5.0"
+  replicaCount: 1
+api:
+  tag: "2.2.0"
+  replicaCount: 1
+  hpa:
+    enabled: false
+cache:
+  replicaCount: 1
+recomendador:
+  enabled: false            # dev no tiene GPU

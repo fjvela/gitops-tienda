@@ -1,0 +1,75 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+replicas:
+  - name: web
+    count: 1
+  - name: api
+    count: 1
+  - name: cache
+    count: 1
+images:
+  - name: tienda/web
+    newTag: 1.5.0
+  - name: tienda/api
+    newTag: 2.2.0               # dev va por delante de pro
+replacements:                   # en la misma capa que images, como en pro
+  - source:
+      kind: Deployment
+      name: api
+      fieldPath: spec.template.spec.containers.[name=api].image
+      options:
+        delimiter: ":"
+        index: 1
+    targets:
+      - select:
+          kind: Deployment
+          name: api
+        fieldPaths:
+          - metadata.labels.[app.kubernetes.io/version]
+          - spec.template.metadata.labels.[app.kubernetes.io/version]
+        options:
+          create: true
+  - source:
+      kind: Deployment
+      name: web
+      fieldPath: spec.template.spec.containers.[name=web].image
+      options:
+        delimiter: ":"
+        index: 1
+    targets:
+      - select:
+          kind: Deployment
+          name: web
+        fieldPaths:
+          - metadata.labels.[app.kubernetes.io/version]
+          - spec.template.metadata.labels.[app.kubernetes.io/version]
+        options:
+          create: true
+patches:
+  - target:
+      kind: StatefulSet
+      name: db
+    patch: |-
+      - op: remove              # sin disco: dev es el único que puede perder los datos
+        path: /spec/volumeClaimTemplates
+      - op: add
+        path: /spec/template/spec/volumes
+        value:
+          - name: datos
+            emptyDir: {}
+  - target:
+      kind: Job
+      name: backups
+    patch: |-
+      - op: remove              # sin hook: dev no vuelca la db antes de cada sync
+        path: /metadata/annotations/argocd.argoproj.io~1hook
+      - op: remove
+        path: /metadata/annotations/argocd.argoproj.io~1hook-delete-policy
+configMapGenerator:             # la base dice production: aquí no lo es
+  - name: web-config
+    namespace: tienda
+    behavior: merge
+    literals:
+      - APP_ENV=development

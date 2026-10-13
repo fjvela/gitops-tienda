@@ -14,6 +14,20 @@ spec:
       namespace: plataforma
     - server: https://kubernetes.default.svc
       namespace: observabilidad
+    - name: pre
+      namespace: tienda
+    - name: pre
+      namespace: plataforma
+    - name: pre
+      namespace: observabilidad
+    - name: dev
+      namespace: tienda
+    - name: dev
+      namespace: plataforma
+    - name: dev
+      namespace: observabilidad
+    - name: dev
+      namespace: 'tienda-pr-*'                  # los entornos efímeros, y solo en dev
   clusterResourceWhitelist:
     - group: ""
       kind: Namespace                           # y ningún otro kind de clúster

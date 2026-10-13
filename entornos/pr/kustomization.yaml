@@ -1,0 +1,26 @@
+# Un pull request es dev en su propio Namespace, el que pone tienda-pr con
+# kustomize.namespace. Sin los objetos Namespace: ese transformador los
+# renombraría todos a tienda-pr-N y chocarían. El suyo lo crea Argo CD.
+# Sin el agent, que es de plataforma: el transformador lo movería al
+# Namespace del pull request, y serían un DaemonSet más por cada uno.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../dev
+patches:
+  - target:
+      kind: Namespace
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: cualquiera
+  - target:
+      labelSelector: app.kubernetes.io/name=agent   # el DaemonSet, su ConfigMap, su SA y su RBAC
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Cualquiera
+      metadata:
+        name: cualquiera

@@ -1,0 +1,55 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+replicas:
+  - name: web
+    count: 2
+  - name: api
+    count: 2
+  - name: cache
+    count: 3
+images:
+  - name: tienda/web
+    newTag: 1.4.2
+  - name: tienda/api
+    newTag: 2.2.0               # la versión que espera para llegar a pro
+replacements:                   # en la misma capa que images, como en pro
+  - source:
+      kind: Deployment
+      name: api
+      fieldPath: spec.template.spec.containers.[name=api].image
+      options:
+        delimiter: ":"
+        index: 1
+    targets:
+      - select:
+          kind: Deployment
+          name: api
+        fieldPaths:
+          - metadata.labels.[app.kubernetes.io/version]
+          - spec.template.metadata.labels.[app.kubernetes.io/version]
+        options:
+          create: true
+  - source:
+      kind: Deployment
+      name: web
+      fieldPath: spec.template.spec.containers.[name=web].image
+      options:
+        delimiter: ":"
+        index: 1
+    targets:
+      - select:
+          kind: Deployment
+          name: web
+        fieldPaths:
+          - metadata.labels.[app.kubernetes.io/version]
+          - spec.template.metadata.labels.[app.kubernetes.io/version]
+        options:
+          create: true
+configMapGenerator:             # la base dice production: aquí no lo es
+  - name: web-config
+    namespace: tienda
+    behavior: merge
+    literals:
+      - APP_ENV=staging

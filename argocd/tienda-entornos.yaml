@@ -1,0 +1,47 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: tienda-entornos
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]   # una clave que falta es un error, no un hueco
+  # Lo que una persona cambie a mano en syncPolicy se queda: es lo que deja
+  # pausar una Application en una incidencia. El precio: un cambio de
+  # syncPolicy en la plantilla no llega a las Application que ya existen.
+  ignoreApplicationDifferences:
+    - jsonPointers:
+        - /spec/syncPolicy
+  generators:
+    - list:
+        elements:
+          - entorno: dev
+            cluster: dev
+          - entorno: pre
+            cluster: pre
+          - entorno: pro
+            cluster: in-cluster
+  template:
+    metadata:
+      name: 'tienda-{{.entorno}}'
+      labels:
+        entorno: '{{.entorno}}'             # para argocd app list -l
+    spec:
+      project: tienda
+      source:
+        repoURL: https://github.com/fjvela/gitops-tienda
+        targetRevision: main
+        path: 'entornos/{{.entorno}}'       # el overlay de cada entorno
+      destination:
+        name: '{{.cluster}}'
+        namespace: tienda
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true
+  syncPolicy:
+    applicationsSync: create-update       # fabrica y actualiza; borrar un entorno es a mano
+    preserveResourcesOnDeletion: true     # borrar el ApplicationSet no se lleva la tienda
