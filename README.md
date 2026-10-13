@@ -19,6 +19,7 @@ que no lo cambia no tiene commit: su estado es el del anterior.
 | *Helm en profundidad* | La tienda otra vez entera, como chart en `charts/tienda/` (versión `0.5.0`): plantillas, `_helpers.tpl`, `values.yaml` y `values-pro.yaml`, el hook `pre-upgrade` de `backups`, un `helm test` y la CRD de `Promocion` en `crds/`. Depende del library chart `charts/comun/`, con su `Chart.lock`. |
 | *Cómo elegir, y qué hay además* | Nada: no tiene commit. `plataforma/external-secrets/` es un ejemplo que se adelanta, y entra en *Secretos en un mundo declarativo*. |
 | *Estructura de repositorios* | La forma definitiva: un `CODEOWNERS` que dice quién aprueba cada carpeta, un `.gitignore` con sus patrones anclados y `plataforma/`, que nace casi vacía, con las CRDs de Gateway API y la entrada de la tienda (la `GatewayClass` y el `Gateway`). El `HTTPRoute` `tienda` pasa a `entornos/pro/`, y `base/opcional/` desaparece. |
+| *Argo CD* | Nace `argocd/`: el `AppProject` `tienda` (`proyecto-tienda.yaml`) y la `Application` `tienda-pro` sobre `entornos/pro/`, ya con `automated`, `prune` y `selfHeal`. En `base/`, el Job `backups` pasa a ser un hook `PreSync`. Argo CD se instala a mano, fuera del repositorio. |
 
 ## Cómo ver el estado de un capítulo
 

@@ -1,0 +1,37 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: tienda
+  namespace: argocd
+spec:
+  description: La tienda, en todos sus entornos
+  sourceRepos:
+    - https://github.com/fjvela/gitops-tienda   # solo este repositorio
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: tienda
+    - server: https://kubernetes.default.svc
+      namespace: plataforma
+    - server: https://kubernetes.default.svc
+      namespace: observabilidad
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace                           # y ningún otro kind de clúster
+  orphanedResources:
+    warn: true
+  roles:
+    - name: desarrollo
+      description: Mira y sincroniza; no crea ni borra
+      policies:
+        - p, proj:tienda:desarrollo, applications, get, tienda/*, allow
+        - p, proj:tienda:desarrollo, applications, sync, tienda/*, allow
+      groups:
+        - tienda-dev                            # el grupo del proveedor de identidad, vía SSO
+  syncWindows:
+    - kind: deny
+      schedule: "0 18 * * 5"                    # viernes a las seis
+      duration: 62h
+      timeZone: Europe/Madrid
+      applications:
+        - tienda-pro
+      manualSync: true
