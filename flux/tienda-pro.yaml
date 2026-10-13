@@ -19,11 +19,16 @@ spec:
       kind: Deployment
       name: web
       namespace: tienda
-    - apiVersion: apps/v1
-      kind: Deployment
+    - apiVersion: argoproj.io/v1alpha1
+      kind: Rollout                 # desde Despliegue progresivo automático
       name: api
       namespace: tienda
     - apiVersion: apps/v1
       kind: Deployment
       name: cache
       namespace: tienda
+  healthCheckExprs:                 # Flux no sabe cuándo está sano un Rollout
+    - apiVersion: argoproj.io/v1alpha1
+      kind: Rollout
+      current: status.phase == 'Healthy'
+      failed: status.phase == 'Degraded'

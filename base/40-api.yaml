@@ -1,4 +1,5 @@
-# api — el backend. La pieza que escala y la que se endurece.
+# api — el backend. La pieza que escala, la que se endurece y la que se
+# despliega por partes.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -32,29 +33,47 @@ spec:
       port: 80
       targetPort: http
 ---
-apiVersion: apps/v1
-kind: Deployment
+# El Service de la versión candidata. El controller de Argo Rollouts le añade
+# al selector el hash de la candidata, y a `api` el de la estable: en Git los
+# dos seleccionan lo mismo.
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-canary
+  namespace: tienda
+spec:
+  selector:
+    app: api                  # el Rollout le añade el hash de la candidata
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+# api ya no es un Deployment: es un Rollout de Argo Rollouts. De la mitad para
+# arriba es el Deployment de siempre con otro kind; de `strategy` para abajo,
+# lo que un Deployment no tiene.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
 metadata:
   name: api
   namespace: tienda
   labels:
     app.kubernetes.io/name: api
     app.kubernetes.io/instance: api-tienda
-    app.kubernetes.io/version: "2.1.0"   # la misma cifra que image, a mano
+    app.kubernetes.io/version: "2.1.0"
     app.kubernetes.io/component: backend
     app.kubernetes.io/part-of: tienda
 spec:
   replicas: 2
   selector:
     matchLabels:
-      app: api                           # inmutable: corto y sin prefijo
+      app: api
   template:
     metadata:
       labels:
         app: api
         app.kubernetes.io/name: api
         app.kubernetes.io/instance: api-tienda
-        app.kubernetes.io/version: "2.1.0"   # otra vez, para los Pods
+        app.kubernetes.io/version: "2.1.0"   # la escribe el overlay de pro
         app.kubernetes.io/component: backend
         app.kubernetes.io/part-of: tienda
     spec:
@@ -77,6 +96,7 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+              protocol: TCP          # sin él, OutOfSync para siempre
           env:
             - name: DB_HOST
               value: "db"
@@ -144,3 +164,86 @@ spec:
             limits:
               cpu: "1"
               memory: "1Gi"
+  strategy:
+    canary:
+      stableService: api             # el de siempre; nadie deja de llamarlo
+      canaryService: api-canary      # nuevo, y nadie lo llama por su nombre
+      trafficRouting:
+        plugins:
+          argoproj-labs/gatewayAPI:
+            httpRoute: tienda        # el peso lo escribe el controller
+            namespace: tienda
+      steps:
+        - setWeight: 10
+        - pause:
+            duration: 5m
+        - analysis:
+            templates:
+              - templateName: tasa-errores
+            args:
+              - name: canary-hash
+                valueFrom:
+                  podTemplateHashValue: Latest
+              - name: stable-hash
+                valueFrom:
+                  podTemplateHashValue: Stable
+        - setWeight: 50
+        - analysis:                  # la misma puerta, otra vez, antes del 100 %
+            templates:
+              - templateName: tasa-errores
+            args:
+              - name: canary-hash
+                valueFrom:
+                  podTemplateHashValue: Latest
+              - name: stable-hash
+                valueFrom:
+                  podTemplateHashValue: Stable
+        - setWeight: 100
+---
+# La puerta del Rollout: si la candidata devuelve más errores que la estable,
+# el despliegue se aborta solo. Vive en tienda, junto a api.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: tasa-errores
+  namespace: tienda
+spec:
+  args:
+    - name: canary-hash
+    - name: stable-hash
+  metrics:
+    - name: trafico-minimo
+      interval: 1m
+      count: 5
+      initialDelay: 1m
+      successCondition: len(result) == 1 && result[0] >= 5
+      failureCondition: len(result) == 0  # o no llega tráfico, o está mal
+      provider:
+        prometheus:
+          address: http://prometheus.observabilidad:9090
+          query: |
+            sum(rate(http_requests_total{
+              service="api", pod_hash="{{args.canary-hash}}"}[3m]))
+    - name: errores-frente-a-estable
+      interval: 1m
+      count: 5
+      initialDelay: 1m
+      failureLimit: 1                        # una medida mala se perdona
+      successCondition: len(result) == 1 && result[0] < 0.01
+      provider:
+        prometheus:
+          address: http://prometheus.observabilidad:9090
+          query: |
+            (sum(rate(http_requests_total{
+              service="api", pod_hash="{{args.canary-hash}}",
+              code=~"5.."}[3m])) or vector(0))
+            /
+            sum(rate(http_requests_total{
+              service="api", pod_hash="{{args.canary-hash}}"}[3m]))
+            -
+            (sum(rate(http_requests_total{
+              service="api", pod_hash="{{args.stable-hash}}",
+              code=~"5.."}[3m])) or vector(0))
+            /
+            sum(rate(http_requests_total{
+              service="api", pod_hash="{{args.stable-hash}}"}[3m]))

@@ -1,5 +1,4 @@
-# Quién puede hablar con quién: las NetworkPolicies de base/90-politicas.yaml,
-# sin los orígenes que el chart no tiene (api-canary).
+# Quién puede hablar con quién: las NetworkPolicies de base/90-politicas.yaml.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

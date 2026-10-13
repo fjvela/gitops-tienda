@@ -32,6 +32,15 @@ spec:
       destination:
         name: dev
         namespace: 'tienda-pr-{{.number}}'
+      ignoreDifferences:
+        - kind: Service
+          name: api
+          jqPathExpressions:
+            - .spec.selector["rollouts-pod-template-hash"]
+        - kind: Service
+          name: api-canary
+          jqPathExpressions:
+            - .spec.selector["rollouts-pod-template-hash"]
       syncPolicy:
         managedNamespaceMetadata:           # CreateNamespace no copia las de base/
           labels:
@@ -43,3 +52,4 @@ spec:
           prune: true
         syncOptions:
           - CreateNamespace=true
+          - RespectIgnoreDifferences=true

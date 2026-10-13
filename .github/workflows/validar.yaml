@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 env:
-  KUSTOMIZE_VERSION: v5.7.1
+  KUSTOMIZE_VERSION: v5.8.1     # la primera que sabe usar Helm 4 en helmCharts
   HELM_VERSION: v4.0.5
   KUBECONFORM_VERSION: v0.7.0
 
@@ -66,7 +66,9 @@ jobs:
           done
 
           # 3. Los directorios de YAML plano, sin kustomization: k8s/, argocd/…
-          sueltos=$(find . -name '*.yaml' -not -path './.git/*' -not -path './.github/*' -not -path './charts/*' -exec dirname {} \; | sort -u \
+          #    Fuera los charts: los propios y los que helmCharts descarga en
+          #    plataforma/*/charts/, que son plantillas y no manifiestos.
+          sueltos=$(find . -name '*.yaml' -not -path './.git/*' -not -path './.github/*' -not -path '*/charts/*' -exec dirname {} \; | sort -u \
             | while read -r d; do
                 [ -e "$d/kustomization.yaml" ] || [ -e "$d/kustomization.yml" ] || [ -e "$d/Kustomization" ] || ls "$d"/*.yaml
               done)

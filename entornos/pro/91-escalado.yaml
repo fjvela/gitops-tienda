@@ -11,8 +11,8 @@ metadata:
     app.kubernetes.io/part-of: tienda
 spec:
   scaleTargetRef:
-    apiVersion: apps/v1
-    kind: Deployment
+    apiVersion: argoproj.io/v1alpha1   # con apps/v1 Deployment no encuentra a nadie
+    kind: Rollout
     name: api
   minReplicas: 2
   maxReplicas: 10

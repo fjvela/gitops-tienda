@@ -30,12 +30,12 @@ spec:
           group: ""
           kind: Service
           port: 80
-          weight: 90        # no es un porcentaje: es una proporción
+          weight: 100       # el reposo; durante un despliegue lo mueve el controller
         - name: api-canary
           group: ""
           kind: Service
           port: 80
-          weight: 10
+          weight: 0
     - matches:
         - path:
             type: PathPrefix

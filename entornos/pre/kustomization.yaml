@@ -2,6 +2,10 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../base
+# replicas solo sabe de Deployment, StatefulSet y compañía: con api como
+# Rollout, el build falla. Esta configuración de Argo Rollouts le enseña el kind.
+configurations:
+  - https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.8.4/docs/features/kustomize/rollout-transform.yaml
 replicas:
   - name: web
     count: 2
@@ -16,7 +20,7 @@ images:
     newTag: 2.2.0               # la versión que espera para llegar a pro
 replacements:                   # en la misma capa que images, como en pro
   - source:
-      kind: Deployment
+      kind: Rollout
       name: api
       fieldPath: spec.template.spec.containers.[name=api].image
       options:
@@ -24,7 +28,7 @@ replacements:                   # en la misma capa que images, como en pro
         index: 1
     targets:
       - select:
-          kind: Deployment
+          kind: Rollout
           name: api
         fieldPaths:
           - metadata.labels.[app.kubernetes.io/version]
@@ -47,6 +51,14 @@ replacements:                   # en la misma capa que images, como en pro
           - spec.template.metadata.labels.[app.kubernetes.io/version]
         options:
           create: true
+patches:
+  - target:
+      group: argoproj.io
+      kind: Rollout
+      name: api
+    patch: |-
+      - op: remove              # en pre no hay HTTPRoute: el canary reparte por réplicas
+        path: /spec/strategy/canary/trafficRouting
 configMapGenerator:             # la base dice production: aquí no lo es
   - name: web-config
     namespace: tienda
