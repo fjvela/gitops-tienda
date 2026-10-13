@@ -52,6 +52,13 @@ replacements:                   # en la misma capa que images, como en pro
         options:
           create: true
 patches:
+  - target:                     # dev migra sin volcar: su db no tiene disco
+      kind: Job
+    patch: |-
+      - op: remove
+        path: /spec/template/spec/initContainers
+      - op: remove
+        path: /spec/template/spec/volumes
   - target:
       kind: StatefulSet
       name: db
@@ -63,14 +70,6 @@ patches:
         value:
           - name: datos
             emptyDir: {}
-  - target:
-      kind: Job
-      name: backups
-    patch: |-
-      - op: remove              # sin hook: dev no vuelca la db antes de cada sync
-        path: /metadata/annotations/argocd.argoproj.io~1hook
-      - op: remove
-        path: /metadata/annotations/argocd.argoproj.io~1hook-delete-policy
   - target:
       group: argoproj.io
       kind: Rollout

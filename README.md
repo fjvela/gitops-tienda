@@ -26,6 +26,7 @@ que no lo cambia no tiene commit: su estado es el del anterior.
 | *Hablar con el motor* | Nada: no tiene commit. Es el capítulo de la línea de comandos. |
 | *Las estrategias y su precio* | El `HTTPRoute` de `entornos/pro/` reparte `/api` por peso, 90 a `api` y 10 a `api-canary`, la candidata: un ejemplo aislado con su Deployment de `tienda/api:2.2.0` y su Service, solo en `pro`. |
 | *Despliegue progresivo automático* | `api` deja de ser un Deployment y pasa a ser un `Rollout` de Argo Rollouts en `base/40-api.yaml`, con sus pasos, su `AnalysisTemplate` `tasa-errores` contra Prometheus y el Service `api-canary`; el Deployment `api-canary` desaparece. Argo Rollouts y su plugin de Gateway API entran en `plataforma/argo-rollouts/`. En `pro` el peso del `HTTPRoute` vuelve a 100/0 y lo mueve el controller; el HPA, los patches y el `replacements` apuntan al `Rollout`, y `tienda-entornos` deja fuera de la comparación los pesos y el hash de los selectores. |
+| *Cambios con estado* | La migración de esquema entra como Job en `base/85-migracion.yaml`, `migracion-2-2-0`: un hook `PreSync` en la wave 1, con la imagen de `api` y un `initContainer`, `volcado`, que deja un `pg_dump` en `backups-pvc` si el esquema va por detrás; `dev` lo quita. `db-credentials` pasa a ser también un hook `PreSync`, en la wave 0, para que la migración lea el del commit. `backups` vuelve a ser un CronJob nocturno con siete días de retención en su propio disco, `backups-pvc`, y `dev` deja de necesitar el patch que le quitaba el hook. |
 
 ## Cómo ver el estado de un capítulo
 
@@ -99,6 +100,11 @@ Las credenciales no entran en Git, y hay que crearlas a mano en el clúster:
 `slack-webhook` y `github-webhook-token`. Lo mismo los clústeres `dev` y `pre`,
 que se registran en Argo CD con `argocd cluster add`.
 
+La migración usa la herramienta que trae la imagen de `api`, con los ficheros
+SQL de su versión: con `args: ["migrate", "up"]` el contenedor ejecuta
+`/api migrate up`, que aplica lo que falte y no hace nada si el esquema ya
+está al día. Si la base de datos va por delante de la imagen, se niega.
+
 Tampoco está Prometheus: el `AnalysisTemplate` le pregunta a
 `http://prometheus.observabilidad:9090`, y hasta *Bootstrap y el huevo y la
 gallina* nada lo instala. El plugin de Gateway API de Argo Rollouts se
@@ -136,6 +142,10 @@ descarga para `linux-amd64`; en nodos `arm64` hay que cambiar la URL en
 - **La migración de Deployment a `Rollout` no está en dos commits.** El libro
   la hace con `workloadRef` y dos pull requests; aquí cada capítulo es un
   commit, y el de *Despliegue progresivo automático* deja el estado final.
+- **El Job de migración no vuelca la `db`.** El libro cuenta que el volcado
+  pasa a ser su primer paso, y enseña el manifiesto sin el disco de las
+  copias; aquí está tal cual lo enseña. `backups-pvc` (10 GiB, la clase por
+  defecto) y el horario de `backups`, a las dos, son de este repositorio.
 - **El `HelmRelease` y el chart siguen con `api` como Deployment.** El libro no
   vuelve a tocar `charts/tienda/` después de *Helm en profundidad*. En Flux,
   `tienda-pro` sí mira el `Rollout`, con una expresión CEL para su salud.

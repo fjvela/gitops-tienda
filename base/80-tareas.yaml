@@ -1,6 +1,26 @@
 # Las piezas laterales: las tareas que empiezan y terminan, y el holgazán.
+#
+# backups vuelve a ser lo que era: una copia nocturna con su retención. El
+# volcado de antes de cada migración ya no es suyo, es el primer paso del Job
+# de migración; como hook PreSync de cada sync, 20 GiB eran demasiado.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: backups-pvc
+  namespace: tienda
+  labels:
+    app.kubernetes.io/name: backups
+    app.kubernetes.io/instance: backups-tienda
+    app.kubernetes.io/component: backup
+    app.kubernetes.io/part-of: tienda
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 10Gi
+---
 apiVersion: batch/v1
-kind: Job
+kind: CronJob
 metadata:
   name: backups
   namespace: tienda
@@ -11,57 +31,63 @@ metadata:
     app.kubernetes.io/version: "16"
     app.kubernetes.io/component: backup
     app.kubernetes.io/part-of: tienda
-  annotations:
-    argocd.argoproj.io/hook: PreSync           # antes de aplicar nada
-    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
 spec:
-  backoffLimit: 4
-  template:
-    metadata:
-      labels:
-        app: backups
+  schedule: "0 2 * * *"            # una hora antes que reports
+  timeZone: "Europe/Madrid"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
     spec:
-      restartPolicy: Never
-      containers:
-        - name: backups
-          image: postgres:16-alpine
-          command: ["/bin/sh", "-c"]
-          args:
-            - |
-              # la NetworkPolicy tarda unos segundos en dejar pasar a un Pod nuevo
-              timeout 60 sh -c 'until pg_isready -h db -q; do sleep 2; done' \
-              && pg_dump -h db -U "$POSTGRES_USER" -Fc "$POSTGRES_DB" \
-                > /backup/backup-$(date +%Y%m%d-%H%M).dump \
-              && echo "Backup completado con éxito"
-          env:
-            - name: POSTGRES_USER
-              valueFrom:
-                secretKeyRef:
-                  name: db-credentials
-                  key: username
-            - name: POSTGRES_DB
-              valueFrom:
-                secretKeyRef:
-                  name: db-credentials
-                  key: database
-            - name: PGPASSWORD      # pg_dump lee esta variable, no POSTGRES_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: db-credentials
-                  key: password
-          volumeMounts:
+      backoffLimit: 4
+      template:
+        metadata:
+          labels:
+            app: backups
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: backups
+              image: postgres:16-alpine
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  # la NetworkPolicy tarda unos segundos en dejar pasar a un Pod nuevo
+                  timeout 60 sh -c 'until pg_isready -h db -q; do sleep 2; done' \
+                  && pg_dump -h db -U "$POSTGRES_USER" -Fc "$POSTGRES_DB" \
+                    > /backup/backup-$(date +%Y%m%d-%H%M).dump \
+                  && find /backup -name 'backup-*.dump' -mtime +7 -delete \
+                  && echo "Backup completado con éxito"
+              env:
+                - name: POSTGRES_USER
+                  valueFrom:
+                    secretKeyRef:
+                      name: db-credentials
+                      key: username
+                - name: POSTGRES_DB
+                  valueFrom:
+                    secretKeyRef:
+                      name: db-credentials
+                      key: database
+                - name: PGPASSWORD      # pg_dump lee esta variable, no POSTGRES_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: db-credentials
+                      key: password
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+              resources:
+                requests:
+                  cpu: "500m"
+                  memory: "1Gi"
+                limits:
+                  cpu: "2"
+                  memory: "2Gi"
+          volumes:
             - name: backup
-              mountPath: /backup
-          resources:
-            requests:
-              cpu: "500m"
-              memory: "1Gi"
-            limits:
-              cpu: "2"
-              memory: "2Gi"
-      volumes:
-        - name: backup
-          emptyDir: {}
+              persistentVolumeClaim:
+                claimName: backups-pvc     # siete días de volcados, y se borra el resto
 ---
 apiVersion: batch/v1
 kind: CronJob
