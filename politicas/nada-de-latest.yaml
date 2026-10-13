@@ -1,0 +1,37 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: nada-de-latest
+spec:
+  validationActions: [Audit]        # Deny cuando el informe esté a cero
+  evaluation:
+    background:
+      enabled: true                 # viene encendido de serie; se escribe igual
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [argocd, flux-system, kube-system]
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  variables:
+    - name: contenedores            # las tres listas, que latest cuela por cualquiera
+      expression: >-
+        object.spec.containers
+        + object.spec.?initContainers.orValue([])
+        + object.spec.?ephemeralContainers.orValue([])
+  validations:
+    - expression: "variables.contenedores.all(c, !c.image.endsWith(':latest'))"
+      messageExpression: >-
+        'La imagen ' + variables.contenedores.filter(c, c.image.endsWith(':latest'))[0].image
+        + ' usa la etiqueta latest: pon una versión o un digest.'
+    # La segunda: una imagen sin etiqueta se descarga igual que latest. La
+    # etiqueta va detrás de la última /: el : de registro:5000/… es el puerto.
+    - expression: "variables.contenedores.all(c, c.image.contains('@') || c.image.matches(':[^/]+$'))"
+      messageExpression: >-
+        'La imagen ' + variables.contenedores.filter(c, !c.image.contains('@') && !c.image.matches(':[^/]+$'))[0].image
+        + ' no lleva etiqueta ni digest.'

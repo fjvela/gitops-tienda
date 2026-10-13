@@ -11,9 +11,18 @@ components:
 images:
   # la etiqueta se queda pegada al digest: es lo único legible
   - name: tienda/web
+    newName: registro.example.com/tienda/web
     newTag: 1.4.2@sha256:b6b6573519779a241b0627b0b04b4db0dcbad75a8dfd67e49040d249e73bf183
   - name: tienda/api
+    newName: registro.example.com/tienda/api
     newTag: 2.2.0@sha256:a2211dcfa9a959619c97309ecbecc6ed8be250cb9bcb0093b3fdcd61ea9b4f0f
+  # Las demás de la tienda no cambian de versión aquí, solo de registro.
+  - name: tienda/reports
+    newName: registro.example.com/tienda/reports
+  - name: tienda/holgazan
+    newName: registro.example.com/tienda/holgazan
+  - name: tienda/recomendador
+    newName: registro.example.com/tienda/recomendador
   - name: postgres
     newTag: 16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
   - name: redis

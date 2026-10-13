@@ -1,0 +1,33 @@
+# La mitad que cambia objetos de etiquetas-obligatorias. Una política en CEL
+# hace una sola clase de cosa, así que va aparte. No tiene modo audit: cambia
+# objetos desde el primer commit.
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
+metadata:
+  name: poner-la-etiqueta-part-of
+spec:
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: tienda
+    resourceRules:
+      - apiGroups: [apps]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [deployments, statefulsets]
+      - apiGroups: [argoproj.io]
+        apiVersions: [v1alpha1]
+        operations: [CREATE, UPDATE]
+        resources: [rollouts]
+  matchConditions:
+    - name: le-falta-la-etiqueta     # solo añade si no existe
+      expression: "!('app.kubernetes.io/part-of' in object.metadata.?labels.orValue({}))"
+  mutations:
+    - patchType: ApplyConfiguration
+      applyConfiguration:
+        expression: >-
+          Object{
+            metadata: Object.metadata{
+              labels: {"app.kubernetes.io/part-of": "tienda"}
+            }
+          }

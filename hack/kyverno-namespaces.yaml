@@ -1,0 +1,12 @@
+# Para la CLI de Kyverno (-f). En el clúster, el API server pone a cada
+# Namespace la etiqueta kubernetes.io/metadata.name con su nombre; en un
+# fichero renderizado no está, y sin ella la CLI no evalúa las políticas que
+# se ciñen a tienda por namespaceSelector: no fallan, no salen.
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Value
+metadata:
+  name: namespaces
+namespaceSelector:
+  - name: tienda
+    labels:
+      kubernetes.io/metadata.name: tienda

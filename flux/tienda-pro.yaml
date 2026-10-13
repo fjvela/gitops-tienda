@@ -14,6 +14,7 @@ spec:
   prune: true                     # lo que sale del repositorio sale del clúster
   dependsOn:
     - name: plataforma            # primero las CRDs, luego quien las usa
+    - name: politicas             # y las reglas antes que lo que vigilan
   healthChecks:                   # Ready solo cuando estos tres lo estén
     - apiVersion: apps/v1
       kind: Deployment

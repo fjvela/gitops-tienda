@@ -1,0 +1,18 @@
+# Las políticas de admisión, como en Argo CD: su propia Kustomization, después
+# de la plataforma (los tipos de Kyverno) y antes que lo que vigilan. Sin
+# kustomization.yaml en politicas/, Flux genera uno con todo, excepciones/ incluida.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: politicas
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 2m
+  sourceRef:
+    kind: GitRepository
+    name: gitops-tienda
+  path: ./politicas
+  prune: true
+  dependsOn:
+    - name: plataforma            # los tipos de Kyverno, antes que sus objetos

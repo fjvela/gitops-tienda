@@ -14,6 +14,7 @@ env:
   KUSTOMIZE_VERSION: v5.8.1     # la primera que sabe usar Helm 4 en helmCharts
   HELM_VERSION: v4.0.5
   KUBECONFORM_VERSION: v0.7.0
+  KYVERNO_VERSION: v1.20.0
 
 jobs:
   validar:
@@ -21,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Instalar kustomize, Helm y kubeconform
+      - name: Instalar kustomize, Helm, kubeconform y kyverno
         run: |
           mkdir -p "$HOME/bin" && echo "$HOME/bin" >> "$GITHUB_PATH"
           curl -fsSL "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2F${KUSTOMIZE_VERSION}/kustomize_${KUSTOMIZE_VERSION}_linux_amd64.tar.gz" \
@@ -30,6 +31,8 @@ jobs:
             | tar -xz -C "$HOME/bin" --strip-components=1 linux-amd64/helm
           curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
             | tar -xz -C "$HOME/bin" kubeconform
+          curl -fsSL "https://github.com/kyverno/kyverno/releases/download/${KYVERNO_VERSION}/kyverno-cli_${KYVERNO_VERSION}_linux_x86_64.tar.gz" \
+            | tar -xz -C "$HOME/bin" kyverno
 
       - name: Renderizar y validar
         run: |
@@ -91,3 +94,45 @@ jobs:
           n=$(kustomize build --enable-helm plataforma/external-secrets | grep -c preStop || true)
           echo "preStop en plataforma/external-secrets: $n"
           [ "$n" -ge 1 ]
+
+      - name: Las políticas, contra lo que se va a desplegar
+        run: |
+          # Lo mismo que hará Kyverno en admisión, sin clúster: las políticas
+          # de la rama contra el render de los tres entornos y de plataforma.
+          # --exceptions-within-policies: la CLI recorre politicas/ entero,
+          #   pero las excepciones de dentro solo cuentan con esta bandera.
+          # --crd-paths: los tipos de las CRDs (Rollout, Gateway…), en un solo
+          #   fichero; la CLI se queda con el último que le des y para en el
+          #   primer kind que no conoce.
+          # -f: las etiquetas que el API server pone a cada Namespace, que en un
+          #   fichero no están (hack/kyverno-namespaces.yaml dice por qué).
+          # Un entorno por pasada, cada uno con plataforma, como en su clúster:
+          #   con dos Namespaces tienda en la misma pasada, la CLI aborta.
+          set -euo pipefail
+          salida=$(mktemp -d); mkdir "$salida/render"
+          for e in dev pre pro; do kustomize build "entornos/$e" > "$salida/render/$e.yaml"; done
+          kustomize build --enable-helm plataforma > "$salida/render/plataforma.yaml"
+          yq 'select(.kind == "CustomResourceDefinition")' "$salida/render/plataforma.yaml" > "$salida/crds.yaml"
+
+          # La CLI no distingue Audit de Deny: sale con 1 en cuanto algo falla,
+          # y --audit-warn no hace nada con las políticas en CEL. Así que, por
+          # entorno, dos veces: todas, para leer, y las que están en Deny, para romper.
+          deny=$(grep -l '^  validationActions: \[Deny\]' politicas/*.yaml || true)
+          for e in dev pre pro; do
+            banderas=(--exceptions-within-policies --crd-paths "$salida/crds.yaml"
+              -f hack/kyverno-namespaces.yaml --output-dir "$salida/mutados-$e"
+              --resource "$salida/render/$e.yaml" --resource "$salida/render/plataforma.yaml")
+            echo "== $e"
+            # Los incumplimientos también salen con 1, así que no rompen; una
+            # política que no compila no deja la línea de resumen, y esa sí.
+            kyverno apply politicas/ "${banderas[@]}" > "$salida/informe-$e.txt" 2>&1 || true
+            cat "$salida/informe-$e.txt"
+            grep -q '^pass: ' "$salida/informe-$e.txt"
+            [ -z "$deny" ] || kyverno apply $deny politicas/excepciones/ "${banderas[@]}"
+          done
+
+      - name: Las políticas pasan sus pruebas
+        run: |
+          # Casos fijos, con el resultado que se espera de cada uno. Un cambio
+          # en una expresión que deje pasar lo que antes paraba sale aquí.
+          kyverno test hack/pruebas/

@@ -139,6 +139,15 @@ spec:
                       key: password
                 - name: DB_NAME
                   value: tienda               # el nombre no es secreto: no está en Vault
+              # Los que le ponía el LimitRange, ahora escritos: al CronJob no se
+              # los pone nadie, y requests-obligatorios lo mira a él.
+              resources:
+                requests:
+                  cpu: "100m"
+                  memory: "256Mi"
+                limits:
+                  cpu: "500m"
+                  memory: "512Mi"
               volumeMounts:
                 - name: informes
                   mountPath: /informes

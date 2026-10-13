@@ -1,0 +1,36 @@
+# Kyverno: el controlador de admisión que aplica lo que hay en politicas/.
+# Vive en plataforma, que es justo donde más falta hacen las reglas.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+helmCharts:
+  - name: kyverno
+    repo: https://kyverno.github.io/kyverno
+    version: 3.10.0                 # Kyverno v1.20.0
+    releaseName: kyverno
+    namespace: plataforma
+    includeCRDs: true
+    skipTests: true                 # los Pods de helm test no son parte de la instalación
+    valuesInline:
+      features:
+        # Las excepciones se habilitan aquí, y aquí se dice dónde se aceptan:
+        # solo en plataforma, que aprueba plataforma. En cualquier Namespace,
+        # cada equipo podría eximirse a sí mismo.
+        policyExceptions:
+          enabled: true
+          namespace: plataforma
+      config:
+        # De serie, el chart excluye de todas las políticas el Namespace
+        # donde se instala Kyverno, que aquí es plataforma entero. Sin esa
+        # exclusión le quedan las suyas, objeto a objeto y por nombre, en los
+        # resourceFilters del ConfigMap kyverno: léelas el día que se instala.
+        excludeKyvernoNamespace: false
+      reportsController:
+        rbac:
+          clusterRole:
+            # etiquetas-obligatorias y la mutación miran Rollouts: el repaso de
+            # fondo necesita leerlos, y Kyverno no se da permisos a sí mismo
+            # sobre una CRD que no es suya. Sin esto, las dos quedan NotReady.
+            extraResources:
+              - apiGroups: [argoproj.io]
+                resources: [rollouts]

@@ -1,0 +1,21 @@
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: agent-lee-los-logs-del-nodo
+  namespace: plataforma
+  annotations:
+    politicas.tienda.example.com/motivo: "fluent-bit lee /var/log en solo lectura"
+    politicas.tienda.example.com/dueno: "@tienda/plataforma"
+    politicas.tienda.example.com/revisar-antes-de: "2027-03-01"
+spec:
+  policyRefs:
+    - name: prohibido-hostpath
+      kind: ValidatingPolicy
+  matchConditions:
+    # El DaemonSet agent y sus Pods, que llevan al DaemonSet como dueño.
+    - name: el-agent-de-plataforma
+      expression: >-
+        object.metadata.namespace == 'plataforma' && (
+          (object.kind == 'DaemonSet' && object.metadata.name == 'agent') ||
+          object.metadata.?ownerReferences.orValue([])
+            .exists(o, o.kind == 'DaemonSet' && o.name == 'agent'))

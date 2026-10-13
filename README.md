@@ -29,6 +29,7 @@ que no lo cambia no tiene commit: su estado es el del anterior.
 | *Cambios con estado* | La migración de esquema entra como Job en `base/85-migracion.yaml`, `migracion-2-2-0`: un hook `PreSync` en la wave 1, con la imagen de `api` y un `initContainer`, `volcado`, que deja un `pg_dump` en `backups-pvc` si el esquema va por detrás; `dev` lo quita. `db-credentials` pasa a ser también un hook `PreSync`, en la wave 0, para que la migración lea el del commit. `backups` vuelve a ser un CronJob nocturno con siete días de retención en su propio disco, `backups-pvc`, y `dev` deja de necesitar el patch que le quitaba el hook. |
 | *Promoción entre entornos* | Las imágenes viajan por `digest`: los tres overlays escriben etiqueta y huella pegadas por una arroba (`2.2.0@sha256:…`), también las de `postgres` y `redis`, y `api` llega a `pro` en `2.2.0`, la misma imagen que `dev` y `pre`. El `replacements` que copiaba la versión a la etiqueta se va, porque copiaría la arroba, y la versión se escribe al lado. Nace `renovate.json`: Renovate abre los pull requests de `dev` y no toca `pre` ni `pro`. |
 | *Secretos en un mundo declarativo* | `db-credentials` sale de Git: `base/10-config.yaml` desaparece, y cada entorno trae un `ExternalSecret` (`entornos/<entorno>/db-credentials.yaml`) que lo lee de Vault a través del `ClusterSecretStore` `vault-tienda`. En `plataforma/` entran external-secrets, con el `helmCharts` y el patch que se adelantaron en *Cómo elegir, y qué hay además*, y Reloader, que reinicia `api` cuando el Secret cambia. `.sops.yaml` pone una clave age por entorno y otra para `arranque/`, donde van los secretos del arranque, `github-token`, `gitops-tienda-auth` y `registro` cifrados y `gitops-tienda-firmas` en claro: ninguna `Application` los lee, se descifran y se aplican a mano. `CODEOWNERS` da `arranque/` y `.sops.yaml` a plataforma. |
+| *Políticas como código* | Nace `politicas/`, con las seis políticas de Kyverno del catálogo, `ValidatingPolicy` en CEL y todas en `Audit` (nada de `latest`, `requests` obligatorios, registro propio, etiquetas obligatorias, sin `hostPath` y sin `privileged`), la `MutatingPolicy` que pone `app.kubernetes.io/part-of`, y en `politicas/excepciones/` la `PolicyException` de `agent`, que lee `/var/log`. Kyverno 1.20 entra en `plataforma/kyverno/`, con las excepciones habilitadas solo en `plataforma`. La `Application` `politicas` las despliega, y la CI las pasa contra el render de los tres entornos y de la plataforma. Los overlays dicen de qué registro viene cada imagen de la tienda, con `newName: registro.example.com/tienda/…`, y `hack/pruebas/` guarda los casos de `nada-de-latest`, el del puerto del registro incluido. |
 
 ## Cómo ver el estado de un capítulo
 
@@ -89,7 +90,8 @@ ghcr.io/fjvela/tienda-api:2.2.0` devuelve el mismo `digest` que fijan.
 directorio con `kustomization.yaml` con `kustomize build`, cada chart con
 `helm template`, y los directorios de YAML plano tal cual— y lo pasa por
 `kubeconform`. Después cuenta que el patch de external-secrets llegue a lo que
-se va a aplicar. A mano, con lo que hay hoy:
+se va a aplicar, y pasa las políticas de `politicas/` por la CLI de Kyverno.
+A mano, con lo que hay hoy:
 
 ```sh
 kustomize build entornos/pro | kubeconform -strict -ignore-missing-schemas -summary
@@ -102,6 +104,39 @@ helm template tienda charts/tienda -n tienda -f charts/tienda/values-pro.yaml
 kustomize build --enable-helm plataforma/external-secrets | grep -c preStop   # 0 es un patch que no aplicó
 SOPS_AGE_KEY_FILE=arranque.agekey sops --decrypt arranque/github-token.enc.yaml
 ```
+
+### Las políticas, sin clúster
+
+Es el último paso del workflow. Las políticas salen de la rama y los
+manifiestos, del render de cada entorno, uno por pasada y con la plataforma al
+lado, como en su clúster. Para `pro`, a mano:
+
+```sh
+kustomize build entornos/pro > /tmp/pro.yaml
+kustomize build --enable-helm plataforma > /tmp/plataforma.yaml
+yq 'select(.kind == "CustomResourceDefinition")' /tmp/plataforma.yaml > /tmp/crds.yaml
+kyverno apply politicas/ --exceptions-within-policies \
+  --crd-paths /tmp/crds.yaml -f hack/kyverno-namespaces.yaml \
+  --resource /tmp/pro.yaml --resource /tmp/plataforma.yaml \
+  --output-dir /tmp/mutados
+```
+
+Termina así, con las seis en `Audit`:
+
+```text
+pass: 100, fail: 27, warn: 0, error: 0, skip: 7
+```
+
+Los 27 fallos son tres conversaciones: 18 de `registro-propio` (lo que no viene
+de `registro.example.com`: las imágenes públicas de `cache`, `db`, `backups`, el volcado de la migración y `agent`, y los
+charts de `plataforma/`), 5 de
+`requests-obligatorios` (los
+controladores de los charts de `plataforma/`) y 4 de `etiquetas-obligatorias`
+(los Deployments de external-secrets y Reloader, sin `component`). El `skip` es
+la excepción de `agent` y la mutación que no tuvo nada que poner. La CLI cuenta
+como fallo también lo que está en `Audit` y sale con 1: `--audit-warn` no hace
+nada con las políticas en CEL. Por eso el workflow la pasa dos veces por
+entorno, todas para leer y solo las que estén en `Deny` para romper.
 
 ## Lo que no está en el repositorio
 
@@ -183,6 +218,14 @@ descarga para `linux-amd64`; en nodos `arm64` hay que cambiar la URL en
 - **Reloader necesita una línea para los `Rollout`.** Su chart solo da permiso
   sobre ellos si el clúster los sirve, y al renderizar no hay clúster: el
   `helmCharts` le dice que sí con `apiVersions`.
+- **Kyverno vigila también `plataforma`.** De serie, su chart excluye el
+  Namespace donde se instala, y aquí es `plataforma`: la excepción de `agent`
+  no haría falta y `prohibido-privileged` no vería nada. Con
+  `excludeKyvernoNamespace: false` le quedan sus propias exclusiones, por
+  nombre, en los `resourceFilters` del ConfigMap `kyverno`.
+- **La `Application` `politicas` está en el proyecto `default`** hasta
+  *Bootstrap y el huevo y la gallina*: el `AppProject` `tienda` no admite
+  kinds de clúster, y el de plataforma todavía no existe.
 - **El chart sigue llevando `db-credentials`**, con la contraseña de ejemplo
   de siempre: el libro no vuelve a tocarlo.
 - **El Job de migración no vuelca la `db`.** El libro cuenta que el volcado

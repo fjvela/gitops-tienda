@@ -1,0 +1,37 @@
+# Un Pod por caso. El último es el que se colaba: el : del puerto del
+# registro parecía una etiqueta.
+apiVersion: v1
+kind: Pod
+metadata: {name: con-etiqueta, namespace: tienda}
+spec:
+  containers: [{name: c, image: "registro.example.com/tienda/web:1.4.2"}]
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: con-digest, namespace: tienda}
+spec:
+  containers: [{name: c, image: "registro.example.com/tienda/web@sha256:b6b6573519779a241b0627b0b04b4db0dcbad75a8dfd67e49040d249e73bf183"}]
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: con-puerto-y-etiqueta, namespace: tienda}
+spec:
+  containers: [{name: c, image: "registro.example.com:5000/tienda/web:1.4.2"}]
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: latest, namespace: tienda}
+spec:
+  containers: [{name: c, image: "busybox:latest"}]
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: sin-etiqueta, namespace: tienda}
+spec:
+  containers: [{name: c, image: "registro.example.com/tienda/web"}]
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: con-puerto-sin-etiqueta, namespace: tienda}
+spec:
+  containers: [{name: c, image: "registro.example.com:5000/tienda/web"}]
