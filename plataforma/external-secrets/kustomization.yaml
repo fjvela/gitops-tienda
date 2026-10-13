@@ -1,0 +1,35 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+helmCharts:
+  - name: external-secrets
+    repo: https://charts.external-secrets.io
+    version: 2.10.0
+    releaseName: external-secrets   # los nombres de los objetos salen de aquí
+    namespace: plataforma           # el que ven las plantillas, y el que manda
+    includeCRDs: true               # las de la carpeta crds/
+    valuesInline:
+      webhook:
+        replicaCount: 2
+
+patches:
+  - target:                         # un selector, no una referencia
+      kind: Deployment
+      name: external-secrets-webhook
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: external-secrets-webhook
+      spec:
+        template:
+          spec:
+            containers:
+              - name: webhook       # se empareja por nombre, como en la base
+                lifecycle:
+                  preStop:
+                    sleep:
+                      seconds: 5
+
+resources:
+  - vault-tienda.yaml               # el almacén: a qué Vault se llega y con qué identidad

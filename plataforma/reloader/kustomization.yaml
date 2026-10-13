@@ -1,0 +1,23 @@
+# Reloader: reinicia a quien lea un Secret o un ConfigMap que cambia, si lo
+# pide con una anotación. Aquí, el Rollout api y db-credentials.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+helmCharts:
+  - name: reloader
+    repo: https://stakater.github.io/stakater-charts
+    version: 2.2.17                 # Reloader v1.4.22
+    releaseName: reloader
+    namespace: plataforma
+    # El chart solo da permiso sobre los Rollout si el clúster los sirve, y
+    # al renderizar no hay clúster: sin esta línea, el ClusterRole sale sin
+    # ellos y Reloader no puede reiniciar a api, sin un error.
+    apiVersions:
+      - argoproj.io/v1alpha1
+    valuesInline:
+      reloader:
+        # Una anotación en la plantilla de Pod, no una variable de entorno:
+        # la variable es un campo que Git no declara, y el motor lo vería
+        # como deriva.
+        reloadStrategy: annotations
+        isArgoRollouts: true        # sin esto, Reloader no vigila los Rollout

@@ -1,0 +1,22 @@
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: vault-tienda
+spec:
+  provider:
+    vault:
+      server: https://vault.tienda.example.com
+      path: kv
+      version: v2                   # kv v2, el de serie
+      auth:
+        kubernetes:
+          mountPath: kubernetes     # también el de serie
+          role: tienda
+          serviceAccountRef:
+            name: external-secrets
+            namespace: plataforma
+            audiences: [vault]      # sin esto, Vault no autentica
+  conditions:
+    - namespaceSelector:
+        matchLabels:
+          proyecto: tienda          # quién puede usar este almacén

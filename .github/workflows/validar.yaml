@@ -68,9 +68,11 @@ jobs:
           # 3. Los directorios de YAML plano, sin kustomization: k8s/, argocd/…
           #    Fuera los charts: los propios y los que helmCharts descarga en
           #    plataforma/*/charts/, que son plantillas y no manifiestos.
-          sueltos=$(find . -name '*.yaml' -not -path './.git/*' -not -path './.github/*' -not -path '*/charts/*' -exec dirname {} \; | sort -u \
+          #    Y lo cifrado con SOPS (arranque/): no es un manifiesto hasta
+          #    que se descifra.
+          sueltos=$(find . -name '*.yaml' -not -name '.*' -not -name '*.enc.yaml' -not -path './.git/*' -not -path './.github/*' -not -path '*/charts/*' -exec dirname {} \; | sort -u \
             | while read -r d; do
-                [ -e "$d/kustomization.yaml" ] || [ -e "$d/kustomization.yml" ] || [ -e "$d/Kustomization" ] || ls "$d"/*.yaml
+                [ -e "$d/kustomization.yaml" ] || [ -e "$d/kustomization.yml" ] || [ -e "$d/Kustomization" ] || for f in "$d"/*.yaml; do case "$f" in (*.enc.yaml) ;; (*) echo "$f" ;; esac; done
               done)
 
           # 4. Todo contra el esquema: el de Kubernetes y, para las CRDs (Argo CD,
@@ -80,3 +82,12 @@ jobs:
             -schema-location default \
             -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
             "$salida"/*.yaml $sueltos
+
+      - name: Los patches sobre charts de terceros aplican
+        run: |
+          # Un target que no encuentra a nadie no es un error para Kustomize:
+          # si el chart renombra el Deployment, el build sale bien y sin el
+          # patch. Se cuenta lo que el patch pone en lo que se va a aplicar.
+          n=$(kustomize build --enable-helm plataforma/external-secrets | grep -c preStop || true)
+          echo "preStop en plataforma/external-secrets: $n"
+          [ "$n" -ge 1 ]

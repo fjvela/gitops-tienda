@@ -1,0 +1,18 @@
+# Una clave age por entorno: con una sola para los tres, quien puede tocar dev
+# puede leer pro. Y una más para arranque/, la del equipo de plataforma.
+# Son públicas y pueden estar aquí; las privadas, no.
+# Estas cuatro son de ejemplo, generadas para este repositorio: en tu copia,
+# genera las tuyas con `age-keygen` y vuelve a cifrar con `sops updatekeys`.
+creation_rules:                                  # gana la primera que case
+  - path_regex: arranque/.*\.enc\.yaml$            # los secretos del arranque
+    encrypted_regex: ^(data|stringData)$
+    age: age1c26rsmm5zmcq0jkvpy5u2xpugmx57xtgmat7uluyqc4rlpajkcvscpywdq
+  - path_regex: entornos/dev/.*\.enc\.yaml$
+    encrypted_regex: ^(data|stringData)$
+    age: age1sme4fq3e4cxdqw4haug3z07jsw93y03hz3sdfj63ewzpjyrkv5kqpalyf7
+  - path_regex: entornos/pre/.*\.enc\.yaml$
+    encrypted_regex: ^(data|stringData)$
+    age: age18m7m63h9503zkusd9m0r4aw0zpgvh9zclpnuy8ykdcs5f4569q8sr55kjg
+  - path_regex: entornos/pro/.*\.enc\.yaml$
+    encrypted_regex: ^(data|stringData)$
+    age: age1zk5hhqwedn8s2adqtpef0mj3me9v5dsauhhd770py553hzwnq52s6gu507

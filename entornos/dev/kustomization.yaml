@@ -2,6 +2,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../base
+  - db-credentials.yaml          # el ExternalSecret: el valor está en Vault
 # replicas solo sabe de Deployment, StatefulSet y compañía: con api como
 # Rollout, el build falla. Esta configuración de Argo Rollouts le enseña el kind.
 configurations:
