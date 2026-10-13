@@ -15,6 +15,7 @@ que no lo cambia no tiene commit: su estado es el del anterior.
 |---|---|
 | *El problema, no la solución* | Los manifiestos con los que se desplegó la tienda, en `k8s/`: once ficheros numerados y `opcional/`. Es el primer commit, y todavía no hay nada más. |
 | *Empaquetar: YAML plano* | El primer cambio que entra por pull request: las etiquetas `app.kubernetes.io/*` en todo `k8s/`, salvo la plantilla del Job `backups`, que es inmutable. Desde aquí `api` lleva su versión en tres sitios de `40-api.yaml`. El pull request que la sube a `2.2.0` se queda abierto y no está en la historia. |
+| *Kustomize en profundidad* | `k8s/` pasa a ser `base/`, con su `kustomization.yaml`, `LOG_LEVEL=info` en `api` y `web-config` fabricado desde `base/nginx.conf`. Nace `entornos/pro/`: la versión de imagen, el HPA (`91-escalado.yaml`), `LOG_LEVEL=warn` y el patch que quita `replicas` de `api`. El `recomendador` pasa a `componentes/recomendador/`. El Gateway espera en `base/opcional/`, fuera de la base, hasta *Estructura de repositorios*. |
 
 ## Cómo ver el estado de un capítulo
 
@@ -53,6 +54,17 @@ públicas de siempre. `tienda/recomendador:1.0.0` no existe en ningún sitio, y
 da igual: sin una GPU el `recomendador` se queda en `Pending` y el kubelet ni
 llega a pedirla.
 
+La versión que corre en un entorno está en su overlay, nunca en la base: la de
+`base/` es solo la de partida. Para desplegar con las publicadas, cambia el
+nombre en el `images:` del overlay de tu copia; la versión no se toca:
+
+```yaml
+images:
+  - name: tienda/api
+    newName: ghcr.io/fjvela/tienda-api
+    newTag: 2.1.0
+```
+
 ## Comprobar sin clúster
 
 `.github/workflows/validar.yaml` renderiza todo lo que haya en el árbol —cada
@@ -61,7 +73,8 @@ directorio con `kustomization.yaml` con `kustomize build`, cada chart con
 `kubeconform`. A mano, con lo que hay hoy:
 
 ```sh
-kubeconform -strict -summary k8s/*.yaml
+kustomize build entornos/pro | kubeconform -strict -ignore-missing-schemas -summary
+diff -u <(kustomize build base) <(kustomize build entornos/pro)   # lo que pro tiene de particular
 ```
 
 ## En qué se aparta del libro

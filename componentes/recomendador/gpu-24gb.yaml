@@ -1,0 +1,30 @@
+# gpu-24gb — la reclamación de GPU del recomendador, una por Pod.
+# Sin una DeviceClass `gpu-inferencia` y un driver DRA en el clúster, el Pod
+# se queda en Pending: es lo que el overlay acepta al incluir el componente.
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: gpu-24gb
+  namespace: tienda
+  labels:
+    app.kubernetes.io/name: recomendador
+    app.kubernetes.io/instance: recomendador-tienda
+    app.kubernetes.io/component: recommender
+    app.kubernetes.io/part-of: tienda
+spec:
+  # Plantilla y no ResourceClaim a secas: así Kubernetes genera una reclamación
+  # por Pod. Un ResourceClaim es un objeto único, y las réplicas se lo
+  # repartirían, que casi nunca es lo que quieres con un dispositivo.
+  spec:
+    devices:
+      requests:
+        - name: gpu
+          exactly:
+            deviceClassName: gpu-inferencia
+            allocationMode: ExactCount
+            count: 1
+            selectors:
+              - cel:
+                  expression: |-
+                    device.capacity["gpu.example.com"].memory
+                      .compareTo(quantity("24Gi")) >= 0

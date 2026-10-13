@@ -1,0 +1,13 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: tienda
+spec:
+  template:
+    spec:
+      containers:
+        - name: api             # la clave por la que se funde la lista
+          env:
+            - name: LOG_LEVEL   # y esta, la de la lista env
+              value: "warn"

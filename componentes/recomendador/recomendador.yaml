@@ -1,0 +1,66 @@
+# recomendador — la única pieza que pide hardware. Es el Deployment que vivía
+# en opcional/, sin cambios; la imagen `tienda/recomendador:1.0.0` no existe
+# en ningún registro, y da igual: sin GPU el kubelet ni llega a pedirla.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: recomendador
+  namespace: tienda
+  labels:
+    app.kubernetes.io/name: recomendador
+    app.kubernetes.io/instance: recomendador-tienda
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/component: recommender
+    app.kubernetes.io/part-of: tienda
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: recomendador
+  template:
+    metadata:
+      labels:
+        app: recomendador
+        app.kubernetes.io/name: recomendador
+        app.kubernetes.io/instance: recomendador-tienda
+        app.kubernetes.io/version: "1.0.0"
+        app.kubernetes.io/component: recommender
+        app.kubernetes.io/part-of: tienda
+    spec:
+      # El Namespace `tienda` va con enforce: baseline y warn: restricted, así
+      # que esta pieza se endurece igual que el resto aunque nunca arranque.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 30001
+        runAsGroup: 30001
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      resourceClaims:
+        - name: gpu
+          resourceClaimTemplateName: gpu-24gb
+      containers:
+        - name: recomendador
+          image: tienda/recomendador:1.0.0
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources: # requests == limits -> QoS Guaranteed
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: 500m
+              memory: 1Gi
+            # Los dispositivos no se piden con requests: se reclaman. Esto solo
+            # engancha el contenedor con la reclamación declarada arriba.
+            claims:
+              - name: gpu
