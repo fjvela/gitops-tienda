@@ -27,6 +27,7 @@ que no lo cambia no tiene commit: su estado es el del anterior.
 | *Las estrategias y su precio* | El `HTTPRoute` de `entornos/pro/` reparte `/api` por peso, 90 a `api` y 10 a `api-canary`, la candidata: un ejemplo aislado con su Deployment de `tienda/api:2.2.0` y su Service, solo en `pro`. |
 | *Despliegue progresivo automático* | `api` deja de ser un Deployment y pasa a ser un `Rollout` de Argo Rollouts en `base/40-api.yaml`, con sus pasos, su `AnalysisTemplate` `tasa-errores` contra Prometheus y el Service `api-canary`; el Deployment `api-canary` desaparece. Argo Rollouts y su plugin de Gateway API entran en `plataforma/argo-rollouts/`. En `pro` el peso del `HTTPRoute` vuelve a 100/0 y lo mueve el controller; el HPA, los patches y el `replacements` apuntan al `Rollout`, y `tienda-entornos` deja fuera de la comparación los pesos y el hash de los selectores. |
 | *Cambios con estado* | La migración de esquema entra como Job en `base/85-migracion.yaml`, `migracion-2-2-0`: un hook `PreSync` en la wave 1, con la imagen de `api` y un `initContainer`, `volcado`, que deja un `pg_dump` en `backups-pvc` si el esquema va por detrás; `dev` lo quita. `db-credentials` pasa a ser también un hook `PreSync`, en la wave 0, para que la migración lea el del commit. `backups` vuelve a ser un CronJob nocturno con siete días de retención en su propio disco, `backups-pvc`, y `dev` deja de necesitar el patch que le quitaba el hook. |
+| *Promoción entre entornos* | Las imágenes viajan por `digest`: los tres overlays escriben etiqueta y huella pegadas por una arroba (`2.2.0@sha256:…`), también las de `postgres` y `redis`, y `api` llega a `pro` en `2.2.0`, la misma imagen que `dev` y `pre`. El `replacements` que copiaba la versión a la etiqueta se va, porque copiaría la arroba, y la versión se escribe al lado. Nace `renovate.json`: Renovate abre los pull requests de `dev` y no toca `pre` ni `pro`. |
 
 ## Cómo ver el estado de un capítulo
 
@@ -66,15 +67,20 @@ da igual: sin una GPU el `recomendador` se queda en `Pending` y el kubelet ni
 llega a pedirla.
 
 La versión que corre en un entorno está en su overlay, nunca en la base: la de
-`base/` es solo la de partida. Para desplegar con las publicadas, cambia el
-nombre en el `images:` del overlay de tu copia; la versión no se toca:
+`base/` es solo la de partida. Desde *Promoción entre entornos* los overlays
+fijan cada imagen por `digest`, y son los de las imágenes publicadas: el libro
+imprime su principio. Para desplegar con ellas, cambia en el `images:` del
+overlay de tu copia solo el nombre; la etiqueta y el `digest` no se tocan:
 
 ```yaml
 images:
   - name: tienda/api
     newName: ghcr.io/fjvela/tienda-api
-    newTag: 2.1.0
+    newTag: 2.2.0@sha256:a2211dcfa9a959619c97309ecbecc6ed8be250cb9bcb0093b3fdcd61ea9b4f0f
 ```
+
+Los tres entornos corren ya `api` `2.2.0`, y `crane digest
+ghcr.io/fjvela/tienda-api:2.2.0` devuelve el mismo `digest` que fijan.
 
 ## Comprobar sin clúster
 
@@ -142,6 +148,17 @@ descarga para `linux-amd64`; en nodos `arm64` hay que cambiar la URL en
 - **La migración de Deployment a `Rollout` no está en dos commits.** El libro
   la hace con `workloadRef` y dos pull requests; aquí cada capítulo es un
   commit, y el de *Despliegue progresivo automático* deja el estado final.
+- **La versión de la etiqueta se escribe con un patch, no con `labels`.** El
+  libro la pone con un bloque `labels` en el overlay, y Kustomize no sabe
+  ceñir ese bloque a un objeto: le pondría `2.2.0` a `web`, a `db` y a todo lo
+  demás. Va en un patch JSON sobre `api` (y sobre `web` en `dev` y `pre`).
+- **El overlay de `pro` que imprime el libro es el de antes de promocionar**,
+  con `api` en `2.1.0@sha256:88b7…`; aquí está el de después, con la línea de
+  `api` cambiada, `httproute.yaml` en `resources` y el `openapi:` de *Despliegue
+  progresivo automático*.
+- **La cuarta comprobación de la CI no está.** Que el `digest` exista en el
+  registro y lo haya firmado tu cadena es una llamada a
+  `registro.example.com`, que no existe.
 - **El Job de migración no vuelca la `db`.** El libro cuenta que el volcado
   pasa a ser su primer paso, y enseña el manifiesto sin el disco de las
   copias; aquí está tal cual lo enseña. `backups-pvc` (10 GiB, la clase por
