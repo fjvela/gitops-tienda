@@ -1,0 +1,19 @@
+# Los dos Namespaces que no son el de la release. El de la release (`tienda`)
+# no lo puede crear el chart: Helm guarda en él su Secret antes de aplicar
+# nada, así que tiene que existir antes, con sus etiquetas de Pod Security.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: plataforma
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    {{- include "tienda.labels" . | nindent 4 }}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: observabilidad
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted
+    {{- include "tienda.labels" . | nindent 4 }}

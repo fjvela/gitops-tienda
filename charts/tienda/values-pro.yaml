@@ -1,0 +1,7 @@
+# charts/tienda/values-pro.yaml — solo lo que difiere de values.yaml
+api:
+  logLevel: warn            # sin esto, la plantilla pone info
+  hpa:
+    enabled: true           # pro escala api con el HPA
+recomendador:
+  enabled: true             # pro es el único clúster con GPU

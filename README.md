@@ -16,6 +16,7 @@ que no lo cambia no tiene commit: su estado es el del anterior.
 | *El problema, no la solución* | Los manifiestos con los que se desplegó la tienda, en `k8s/`: once ficheros numerados y `opcional/`. Es el primer commit, y todavía no hay nada más. |
 | *Empaquetar: YAML plano* | El primer cambio que entra por pull request: las etiquetas `app.kubernetes.io/*` en todo `k8s/`, salvo la plantilla del Job `backups`, que es inmutable. Desde aquí `api` lleva su versión en tres sitios de `40-api.yaml`. El pull request que la sube a `2.2.0` se queda abierto y no está en la historia. |
 | *Kustomize en profundidad* | `k8s/` pasa a ser `base/`, con su `kustomization.yaml`, `LOG_LEVEL=info` en `api` y `web-config` fabricado desde `base/nginx.conf`. Nace `entornos/pro/`: la versión de imagen, el HPA (`91-escalado.yaml`), `LOG_LEVEL=warn` y el patch que quita `replicas` de `api`. El `recomendador` pasa a `componentes/recomendador/`. El Gateway espera en `base/opcional/`, fuera de la base, hasta *Estructura de repositorios*. |
+| *Helm en profundidad* | La tienda otra vez entera, como chart en `charts/tienda/` (versión `0.5.0`): plantillas, `_helpers.tpl`, `values.yaml` y `values-pro.yaml`, el hook `pre-upgrade` de `backups`, un `helm test` y la CRD de `Promocion` en `crds/`. Depende del library chart `charts/comun/`, con su `Chart.lock`. |
 
 ## Cómo ver el estado de un capítulo
 
@@ -75,6 +76,9 @@ directorio con `kustomization.yaml` con `kustomize build`, cada chart con
 ```sh
 kustomize build entornos/pro | kubeconform -strict -ignore-missing-schemas -summary
 diff -u <(kustomize build base) <(kustomize build entornos/pro)   # lo que pro tiene de particular
+
+helm package charts/comun -d charts/tienda/charts                 # el registro de comun es ficticio
+helm template tienda charts/tienda -n tienda -f charts/tienda/values-pro.yaml
 ```
 
 ## En qué se aparta del libro
@@ -89,3 +93,15 @@ diff -u <(kustomize build base) <(kustomize build entornos/pro)   # lo que pro t
   `enforce-version` y `warn-version` a `v1.36`, que es lo que hace que el aviso
   de Pod Security diga `restricted:v1.36`. Con el Service en el 80, la ruta de
   `opcional/gateway.yaml` apunta al 80.
+- **El registro de `comun` no existe.** `charts/tienda` depende de
+  `oci://registro.example.com/charts`, como en el libro, y por eso
+  `helm dependency build` falla. Para renderizarlo, empaqueta antes
+  `charts/comun` en `charts/tienda/charts/`, que es lo que hace el workflow.
+- **El chart y el overlay de producción no salen idénticos.** Además de las dos
+  etiquetas de Helm, difieren en lo que cada herramienta hace a su manera: el
+  nombre de `web-config` (Kustomize le pone un hash; Helm, una anotación
+  `checksum/config`), el orden de las variables de `api` (Kustomize pone
+  primero las que parchea), `backups`, que en el chart es el hook
+  `pre-upgrade`, el Pod de `helm test`, el Namespace `tienda`, que un chart no
+  puede crear porque es el de su release, y el `maxReplicas` del HPA, que el
+  `values.yaml` del libro pone a 20 y `91-escalado.yaml` a 10.

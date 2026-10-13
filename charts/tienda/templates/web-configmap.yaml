@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: web-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: web
+    app.kubernetes.io/instance: web-tienda
+    app.kubernetes.io/component: frontend
+    {{- include "tienda.labels" . | nindent 4 }}
+data:
+  APP_ENV: {{ .Values.web.appEnv | quote }}
+  LOG_LEVEL: "info"
+  API_URL: "http://api"
+  nginx.conf: |
+    server {
+        listen 8080;
+        location / {
+            root  /usr/share/nginx/html;
+            index index.html;
+        }
+        # ${API_URL} sale de este ConfigMap: la imagen lo sustituye al arrancar.
+        location /api/ {
+            proxy_pass         ${API_URL};
+            proxy_set_header   Host $host;
+            proxy_read_timeout 5s;
+        }
+        location = /healthz { access_log off; return 200 "vivo\n"; }
+        location = /readyz  { access_log off; return 200 "listo\n"; }
+    }

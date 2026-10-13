@@ -1,0 +1,6 @@
+dependencies:
+- name: comun
+  repository: oci://registro.example.com/charts
+  version: 1.3.0
+digest: sha256:e8a71c0646d2f22dc0139bbcb116df9814e332891a59306e3814ef87c6aede2b
+generated: "2026-09-18T10:20:31.402917+02:00"

@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agent-config
+  namespace: plataforma
+  labels:
+    app.kubernetes.io/name: agent
+    app.kubernetes.io/instance: agent-tienda
+    app.kubernetes.io/component: logging
+    {{- include "tienda.labels" . | nindent 4 }}
+data:
+  fluent-bit.conf: |
+    [SERVICE]
+        Flush        5
+        Daemon       Off
+        Log_Level    info
+        HTTP_Server  On
+        HTTP_Listen  0.0.0.0
+        HTTP_Port    2020
+
+    [INPUT]
+        Name              tail
+        Path              /var/log/containers/*.log
+        Tag               kube.*
+        Refresh_Interval  10
+        Skip_Long_Lines   On
+        # sus propios logs no: los escribe en stdout y los volvería a leer
+        Exclude_Path      /var/log/containers/agent-*_plataforma_agent-*.log
+        Mem_Buf_Limit     5MB
+
+    [OUTPUT]
+        Name   stdout
+        Match  *

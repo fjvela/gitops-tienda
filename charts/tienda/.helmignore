@@ -1,0 +1,3 @@
+# Lo que helm package deja fuera del .tgz. Los valores de cada entorno
+# viven al lado del chart, pero no son del chart: no viajan con él.
+values-*.yaml

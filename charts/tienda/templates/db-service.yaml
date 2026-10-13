@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: db
+    app.kubernetes.io/name: db
+    app.kubernetes.io/instance: db-tienda
+    app.kubernetes.io/component: database
+    {{- include "tienda.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  selector:
+    app: db
+  ports:
+    - port: 5432
+      name: postgres

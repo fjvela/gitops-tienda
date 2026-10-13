@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: agent
+  namespace: plataforma
+  labels:
+    app.kubernetes.io/name: agent
+    app.kubernetes.io/instance: agent-tienda
+    app.kubernetes.io/version: {{ .Values.agent.tag | quote }}
+    app.kubernetes.io/component: logging
+    {{- include "tienda.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      app: agent
+  template:
+    metadata:
+      labels:
+        app: agent
+        app.kubernetes.io/name: agent
+        app.kubernetes.io/instance: agent-tienda
+        app.kubernetes.io/version: {{ .Values.agent.tag | quote }}
+        app.kubernetes.io/component: logging
+        app.kubernetes.io/part-of: tienda
+    spec:
+      serviceAccountName: agent-sa
+      tolerations:
+        - operator: Exists
+      containers:
+        - name: agent
+          image: {{ include "tienda.image" .Values.agent }}
+          ports:
+            - containerPort: 2020
+              name: metrics
+          volumeMounts:
+            - name: config
+              mountPath: /fluent-bit/etc/fluent-bit.conf
+              subPath: fluent-bit.conf
+            - name: logs-del-nodo
+              mountPath: /var/log
+              readOnly: true
+          resources:
+            requests: {cpu: 5m, memory: 32Mi}
+            limits: {cpu: 50m, memory: 64Mi}
+      volumes:
+        - name: config
+          configMap:
+            name: agent-config
+        - name: logs-del-nodo
+          hostPath:
+            path: /var/log

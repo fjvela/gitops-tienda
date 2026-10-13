@@ -1,0 +1,49 @@
+# charts/tienda/values.yaml — lo que vale en todos los entornos
+web:
+  image: tienda/web
+  tag: "1.4.2"
+  replicaCount: 3
+  appEnv: production        # dev y pre ponen el suyo
+
+api:
+  image: tienda/api
+  tag: "2.1.0"
+  replicaCount: 2           # se ignora si hpa.enabled es true
+  serviceAccount: api-sa
+  resources:
+    requests: {cpu: 250m, memory: 512Mi}
+    limits: {cpu: "1", memory: 1Gi}
+  hpa:
+    enabled: false          # el if que faltaba: solo pro lo pone a true
+    minReplicas: 2
+    maxReplicas: 10
+    cpu: 60
+
+db:
+  image: postgres
+  tag: "16-alpine"
+
+cache:
+  image: redis
+  tag: "7-alpine"
+  replicaCount: 3
+
+agent:
+  image: fluent/fluent-bit
+  tag: "3.0"
+
+reports:
+  image: tienda/reports
+  tag: "1.0.3"
+
+holgazan:
+  image: tienda/holgazan
+  tag: "0.9.0"
+
+recomendador:
+  enabled: false            # solo donde haya nodos con GPU
+  image: tienda/recomendador
+  tag: "1.0.0"
+
+backups:
+  antesDeActualizar: true   # el hook pre-upgrade que hace pg_dump

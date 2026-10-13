@@ -1,0 +1,75 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: web
+    app.kubernetes.io/instance: web-tienda
+    app.kubernetes.io/version: {{ .Values.web.tag | quote }}
+    app.kubernetes.io/component: frontend
+    {{- include "tienda.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.web.replicaCount }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+        app.kubernetes.io/name: web
+        app.kubernetes.io/instance: web-tienda
+        app.kubernetes.io/version: {{ .Values.web.tag | quote }}
+        app.kubernetes.io/component: frontend
+        app.kubernetes.io/part-of: tienda
+      annotations:
+        # Lo que en Kustomize hace el hash del nombre: si web-config cambia,
+        # cambia la plantilla de Pod, y eso es un rollout.
+        checksum/config: {{ include (print $.Template.BasePath "/web-configmap.yaml") . | sha256sum }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+      containers:
+        - name: web
+          image: {{ include "tienda.image" .Values.web }}
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: http
+          envFrom:
+            - configMapRef:
+                name: web-config
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: config-files
+              mountPath: /etc/nginx/templates/default.conf.template
+              subPath: nginx.conf
+            - name: cache-nginx
+              mountPath: /tmp
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+      volumes:
+        - name: config-files
+          configMap:
+            name: web-config
+        - name: cache-nginx
+          emptyDir: {}

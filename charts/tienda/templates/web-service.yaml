@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: web
+    app.kubernetes.io/name: web
+    app.kubernetes.io/instance: web-tienda
+    app.kubernetes.io/component: frontend
+    {{- include "tienda.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app: web
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

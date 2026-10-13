@@ -1,0 +1,46 @@
+# charts/tienda/templates/hooks/backups-job.yaml
+{{- if .Values.backups.antesDeActualizar }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: backups
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    helm.sh/hook: pre-upgrade
+    helm.sh/hook-weight: "-5"                 # negativo: antes que los de peso 0
+    helm.sh/hook-delete-policy: hook-succeeded
+spec:
+  backoffLimit: 0                             # si falla, que falle el upgrade
+  template:
+    metadata:
+      labels:
+        app: backups
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: backups
+          image: postgres:16-alpine
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              # la NetworkPolicy tarda unos segundos en dejar pasar a un Pod nuevo
+              timeout 60 sh -c 'until pg_isready -h db -q; do sleep 2; done'
+              pg_dump -h db -U $POSTGRES_USER -Fc tienda > /backup/pre-upgrade.dump
+          # env, volúmenes y resources: los del Job backups de base/
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef: {name: db-credentials, key: username}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef: {name: db-credentials, key: password}
+          volumeMounts:
+            - name: backup
+              mountPath: /backup
+          resources:
+            requests: {cpu: 500m, memory: 1Gi}
+            limits: {cpu: "2", memory: 2Gi}
+      volumes:
+        - name: backup
+          emptyDir: {}
+{{- end }}

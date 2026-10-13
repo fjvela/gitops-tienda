@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: cache
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: cache
+    app.kubernetes.io/name: cache
+    app.kubernetes.io/instance: cache-tienda
+    app.kubernetes.io/component: cache
+    {{- include "tienda.labels" . | nindent 4 }}
+spec:
+  selector:
+    app: cache
+  ports:
+    - port: 6379
+      targetPort: redis
+      name: redis

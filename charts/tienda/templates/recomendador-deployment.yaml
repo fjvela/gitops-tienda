@@ -1,0 +1,57 @@
+{{- if .Values.recomendador.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: recomendador
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: recomendador
+    app.kubernetes.io/instance: recomendador-tienda
+    app.kubernetes.io/version: {{ .Values.recomendador.tag | quote }}
+    app.kubernetes.io/component: recommender
+    {{- include "tienda.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: recomendador
+  template:
+    metadata:
+      labels:
+        app: recomendador
+        app.kubernetes.io/name: recomendador
+        app.kubernetes.io/instance: recomendador-tienda
+        app.kubernetes.io/version: {{ .Values.recomendador.tag | quote }}
+        app.kubernetes.io/component: recommender
+        app.kubernetes.io/part-of: tienda
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 30001
+        runAsGroup: 30001
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      resourceClaims:
+        - name: gpu
+          resourceClaimTemplateName: gpu-24gb
+      containers:
+        - name: recomendador
+          image: {{ include "tienda.image" .Values.recomendador }}
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests: {cpu: 500m, memory: 1Gi}
+            limits: {cpu: 500m, memory: 1Gi}
+            claims:
+              - name: gpu
+{{- end }}

@@ -1,0 +1,24 @@
+# La puerta de entrada, versión Ingress: la de base/70-entrada.yaml.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: web
+    app.kubernetes.io/instance: web-tienda
+    app.kubernetes.io/component: frontend
+    {{- include "tienda.labels" . | nindent 4 }}
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: tienda.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 80

@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: holgazan
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: holgazan
+    app.kubernetes.io/instance: holgazan-tienda
+    app.kubernetes.io/version: {{ .Values.holgazan.tag | quote }}
+    app.kubernetes.io/component: worker
+    {{- include "tienda.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: holgazan
+  template:
+    metadata:
+      labels:
+        app: holgazan
+        app.kubernetes.io/name: holgazan
+        app.kubernetes.io/instance: holgazan-tienda
+        app.kubernetes.io/version: {{ .Values.holgazan.tag | quote }}
+        app.kubernetes.io/component: worker
+        app.kubernetes.io/part-of: tienda
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 30001
+      containers:
+        - name: holgazan
+          image: {{ include "tienda.image" .Values.holgazan }}
+          imagePullPolicy: IfNotPresent
+          resources:
+            requests: {cpu: "2", memory: 4Gi}
+            limits: {cpu: "2", memory: 4Gi}

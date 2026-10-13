@@ -1,0 +1,11 @@
+# charts/tienda/Chart.yaml
+apiVersion: v2
+name: tienda
+description: La tienda entera, empaquetada
+type: application
+version: 0.5.0        # la versión del CHART: sube cuando cambian las plantillas
+appVersion: "2.1.0"   # la versión de lo que despliega: informativa
+dependencies:
+  - name: comun
+    version: "1.x"                            # cualquier 1.*
+    repository: oci://registro.example.com/charts

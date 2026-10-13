@@ -1,0 +1,26 @@
+{{- if .Values.recomendador.enabled }}
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: gpu-24gb
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: recomendador
+    app.kubernetes.io/instance: recomendador-tienda
+    app.kubernetes.io/component: recommender
+    {{- include "tienda.labels" . | nindent 4 }}
+spec:
+  spec:
+    devices:
+      requests:
+        - name: gpu
+          exactly:
+            deviceClassName: gpu-inferencia
+            allocationMode: ExactCount
+            count: 1
+            selectors:
+              - cel:
+                  expression: |-
+                    device.capacity["gpu.example.com"].memory
+                      .compareTo(quantity("24Gi")) >= 0
+{{- end }}

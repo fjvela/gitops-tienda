@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cache
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: cache
+    app.kubernetes.io/instance: cache-tienda
+    app.kubernetes.io/version: {{ .Values.cache.tag | trimSuffix "-alpine" | quote }}
+    app.kubernetes.io/component: cache
+    {{- include "tienda.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.cache.replicaCount }}
+  selector:
+    matchLabels:
+      app: cache
+  template:
+    metadata:
+      labels:
+        app: cache
+        app.kubernetes.io/name: cache
+        app.kubernetes.io/instance: cache-tienda
+        app.kubernetes.io/version: {{ .Values.cache.tag | trimSuffix "-alpine" | quote }}
+        app.kubernetes.io/component: cache
+        app.kubernetes.io/part-of: tienda
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: cache
+      containers:
+        - name: cache
+          image: {{ include "tienda.image" .Values.cache }}
+          ports:
+            - containerPort: 6379
+              name: redis
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: 200m, memory: 256Mi}
