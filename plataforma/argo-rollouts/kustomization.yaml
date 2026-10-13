@@ -1,0 +1,28 @@
+# Argo Rollouts: el controller que mueve el peso del HTTPRoute, y sus CRDs
+# (Rollout, AnalysisTemplate, AnalysisRun, ClusterAnalysisTemplate y
+# Experiment). Lo aprueba plataforma; el Rollout de api, que lo usa, producto.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+helmCharts:
+  - name: argo-rollouts
+    repo: https://argoproj.github.io/argo-helm
+    version: 2.40.7                 # Argo Rollouts v1.8.4
+    releaseName: argo-rollouts
+    namespace: plataforma
+    valuesInline:
+      installCRDs: true             # el chart las trae como plantillas
+      controller:
+        # El plugin de Gateway API no viene dentro: se declara aquí, en el
+        # ConfigMap argo-rollouts-config, y el controller lo descarga al
+        # arrancar. El binario es de linux-amd64; en nodos arm64, otro.
+        trafficRouterPlugins:
+          - name: argoproj-labs/gatewayAPI
+            location: https://github.com/argoproj-labs/rollouts-plugin-trafficrouter-gatewayapi/releases/download/v0.16.0/gatewayapi-plugin-linux-amd64
+      providerRBAC:
+        providers:
+          gatewayAPI: true          # el permiso sobre HTTPRoute, en el ClusterRole
+        additionalRules:            # el chart no da patch, y el plugin lo pide
+          - apiGroups: ["gateway.networking.k8s.io"]
+            resources: ["httproutes"]
+            verbs: ["patch"]

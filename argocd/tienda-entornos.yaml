@@ -35,6 +35,23 @@ spec:
       destination:
         name: '{{.cluster}}'
         namespace: tienda
+      # Lo que escribe Argo Rollouts en objetos que sí están en Git: los pesos
+      # del HTTPRoute y el hash del selector de los dos Services. El campo
+      # exacto y nada más ancho.
+      ignoreDifferences:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          name: tienda
+          jqPathExpressions:
+            - .spec.rules[].backendRefs[].weight
+        - kind: Service
+          name: api
+          jqPathExpressions:
+            - .spec.selector["rollouts-pod-template-hash"]
+        - kind: Service
+          name: api-canary
+          jqPathExpressions:
+            - .spec.selector["rollouts-pod-template-hash"]
       syncPolicy:
         automated:
           prune: true
@@ -42,6 +59,7 @@ spec:
         syncOptions:
           - CreateNamespace=true
           - ServerSideApply=true
+          - RespectIgnoreDifferences=true   # y que el sync tampoco los pise
   syncPolicy:
     applicationsSync: create-update       # fabrica y actualiza; borrar un entorno es a mano
     preserveResourcesOnDeletion: true     # borrar el ApplicationSet no se lleva la tienda

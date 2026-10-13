@@ -1,6 +1,7 @@
-# Los add-ons del clúster, uno por carpeta. Hoy solo Gateway API; el resto
-# llega cada uno en el capítulo que lo necesita.
+# Los add-ons del clúster, uno por carpeta. Cada uno llega en el capítulo que
+# lo necesita; Bootstrap y el huevo y la gallina los ordena.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - gateway-api
+  - argo-rollouts

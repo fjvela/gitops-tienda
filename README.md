@@ -25,6 +25,7 @@ que no lo cambia no tiene commit: su estado es el del anterior.
 | *Argo CD frente a Flux* | Nada: no tiene commit. `argocd/` y `flux/` conviven a propósito sobre la misma tienda. |
 | *Hablar con el motor* | Nada: no tiene commit. Es el capítulo de la línea de comandos. |
 | *Las estrategias y su precio* | El `HTTPRoute` de `entornos/pro/` reparte `/api` por peso, 90 a `api` y 10 a `api-canary`, la candidata: un ejemplo aislado con su Deployment de `tienda/api:2.2.0` y su Service, solo en `pro`. |
+| *Despliegue progresivo automático* | `api` deja de ser un Deployment y pasa a ser un `Rollout` de Argo Rollouts en `base/40-api.yaml`, con sus pasos, su `AnalysisTemplate` `tasa-errores` contra Prometheus y el Service `api-canary`; el Deployment `api-canary` desaparece. Argo Rollouts y su plugin de Gateway API entran en `plataforma/argo-rollouts/`. En `pro` el peso del `HTTPRoute` vuelve a 100/0 y lo mueve el controller; el HPA, los patches y el `replacements` apuntan al `Rollout`, y `tienda-entornos` deja fuera de la comparación los pesos y el hash de los selectores. |
 
 ## Cómo ver el estado de un capítulo
 
@@ -83,6 +84,7 @@ directorio con `kustomization.yaml` con `kustomize build`, cada chart con
 
 ```sh
 kustomize build entornos/pro | kubeconform -strict -ignore-missing-schemas -summary
+kustomize build --enable-helm plataforma                          # los add-ons salen de sus charts
 diff -u <(kustomize build base) <(kustomize build entornos/pro)   # lo que pro tiene de particular
 
 helm package charts/comun -d charts/tienda/charts                 # el registro de comun es ficticio
@@ -96,6 +98,12 @@ Las credenciales no entran en Git, y hay que crearlas a mano en el clúster:
 `flux-system` (la clave que crea `flux bootstrap`), `gitops-tienda-auth`,
 `slack-webhook` y `github-webhook-token`. Lo mismo los clústeres `dev` y `pre`,
 que se registran en Argo CD con `argocd cluster add`.
+
+Tampoco está Prometheus: el `AnalysisTemplate` le pregunta a
+`http://prometheus.observabilidad:9090`, y hasta *Bootstrap y el huevo y la
+gallina* nada lo instala. El plugin de Gateway API de Argo Rollouts se
+descarga para `linux-amd64`; en nodos `arm64` hay que cambiar la URL en
+`plataforma/argo-rollouts/`.
 
 ## En qué se aparta del libro
 
@@ -112,12 +120,25 @@ que se registran en Argo CD con `argocd cluster add`.
   `enforce-version` y `warn-version` a `v1.36`, que es lo que hace que el aviso
   de Pod Security diga `restricted:v1.36`. Con el Service en el 80, la ruta de
   `opcional/gateway.yaml` apunta al 80.
-- **`api-canary` lleva un `replacements` que el libro no enseña.** El `images`
-  de `entornos/pro/` reescribe a `2.1.0` todo lo que use `tienda/api`, la
-  candidata incluida, y entonces el 10 % iría a la misma versión que el 90 %.
-  `replacements` corre después que `images`, así que en `pro` la etiqueta de
-  imagen de `api-canary` sale de su `app.kubernetes.io/version`, al revés que
-  la de `api`.
+- **Kustomize aprende qué es un `Rollout`.** Un patch estratégico sobre un
+  kind que Kustomize no conoce no funde las listas: sustituye
+  `containers` entera, y `api-log-level.yaml` dejaba a `api` con un contenedor
+  sin imagen, sin error. `entornos/pro/` lleva por eso el `openapi:` con el
+  esquema que publica Argo Rollouts, y `dev` y `pre`, sus `configurations:`,
+  sin las que el campo `replicas` no encuentra a `api` y el build falla. Los
+  dos se descargan al renderizar, fijados a un commit y a una versión.
+- **`dev` y `pre` no tienen `HTTPRoute`**, así que su `Rollout` pierde el
+  `trafficRouting` con un patch y el canary reparte por réplicas. Sin eso, cada
+  despliegue se quedaría en el primer paso con `TrafficRoutingError`.
+- **`api-canary` está en `base/` desde *Despliegue progresivo automático***, y
+  no desde *Promoción entre entornos*: el `Rollout` de la base lo nombra en los
+  tres entornos.
+- **La migración de Deployment a `Rollout` no está en dos commits.** El libro
+  la hace con `workloadRef` y dos pull requests; aquí cada capítulo es un
+  commit, y el de *Despliegue progresivo automático* deja el estado final.
+- **El `HelmRelease` y el chart siguen con `api` como Deployment.** El libro no
+  vuelve a tocar `charts/tienda/` después de *Helm en profundidad*. En Flux,
+  `tienda-pro` sí mira el `Rollout`, con una expresión CEL para su salud.
 - **El registro de `comun` no existe.** `charts/tienda` depende de
   `oci://registro.example.com/charts`, como en el libro, y por eso
   `helm dependency build` falla. Para renderizarlo, empaqueta antes
@@ -129,4 +150,6 @@ que se registran en Argo CD con `argocd cluster add`.
   primero las que parchea), `backups`, que en el chart es el hook
   `pre-upgrade`, el Pod de `helm test`, el Namespace `tienda`, que un chart no
   puede crear porque es el de su release, y el `maxReplicas` del HPA, que el
-  `values.yaml` del libro pone a 20 y `91-escalado.yaml` a 10.
+  `values.yaml` del libro pone a 20 y `91-escalado.yaml` a 10. Desde
+  *Despliegue progresivo automático*, además, `api` es un `Rollout` en el
+  overlay y un Deployment en el chart.
