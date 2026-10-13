@@ -14,43 +14,16 @@ replicas:
   - name: cache
     count: 1
 images:
+  # Este bloque lo escribe Renovate: etiqueta y digest, y también los de
+  # postgres y redis, que se reconstruyen con el mismo nombre.
   - name: tienda/web
-    newTag: 1.5.0
+    newTag: 1.5.0@sha256:88190580615beaff010eb3def847d728eba36edcbb11d26f3642c4a8bec632c8
   - name: tienda/api
-    newTag: 2.2.0               # dev va por delante de pro
-replacements:                   # en la misma capa que images, como en pro
-  - source:
-      kind: Rollout
-      name: api
-      fieldPath: spec.template.spec.containers.[name=api].image
-      options:
-        delimiter: ":"
-        index: 1
-    targets:
-      - select:
-          kind: Rollout
-          name: api
-        fieldPaths:
-          - metadata.labels.[app.kubernetes.io/version]
-          - spec.template.metadata.labels.[app.kubernetes.io/version]
-        options:
-          create: true
-  - source:
-      kind: Deployment
-      name: web
-      fieldPath: spec.template.spec.containers.[name=web].image
-      options:
-        delimiter: ":"
-        index: 1
-    targets:
-      - select:
-          kind: Deployment
-          name: web
-        fieldPaths:
-          - metadata.labels.[app.kubernetes.io/version]
-          - spec.template.metadata.labels.[app.kubernetes.io/version]
-        options:
-          create: true
+    newTag: 2.2.0@sha256:a2211dcfa9a959619c97309ecbecc6ed8be250cb9bcb0093b3fdcd61ea9b4f0f   # dev va por delante de pro
+  - name: postgres
+    newTag: 16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+  - name: redis
+    newTag: 7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
 patches:
   - target:                     # dev migra sin volcar: su db no tiene disco
       kind: Job
@@ -71,6 +44,29 @@ patches:
     patch: |-
       - op: remove
         path: /metadata/annotations/argocd.argoproj.io~1sync-wave
+  # Las versiones, escritas al lado del digest: el replacements que las
+  # copiaba de la imagen se fue con él, porque copiaba «2.2.0@sha256».
+  - target:
+      group: argoproj.io
+      kind: Rollout
+      name: api
+    patch: |-
+      - op: replace
+        path: /metadata/labels/app.kubernetes.io~1version
+        value: "2.2.0"
+      - op: replace
+        path: /spec/template/metadata/labels/app.kubernetes.io~1version
+        value: "2.2.0"
+  - target:
+      kind: Deployment
+      name: web
+    patch: |-
+      - op: replace
+        path: /metadata/labels/app.kubernetes.io~1version
+        value: "1.5.0"
+      - op: replace
+        path: /spec/template/metadata/labels/app.kubernetes.io~1version
+        value: "1.5.0"
   - target:
       kind: StatefulSet
       name: db

@@ -1,0 +1,16 @@
+{
+  "extends": ["config:recommended"],
+  "enabledManagers": ["kustomize"],
+  "pinDigests": true,
+  "packageRules": [
+    {
+      "matchFileNames": ["entornos/dev/**"],
+      "groupName": "imágenes de la tienda",
+      "automerge": true
+    },
+    {
+      "matchFileNames": ["entornos/pre/**", "entornos/pro/**"],
+      "enabled": false
+    }
+  ]
+}

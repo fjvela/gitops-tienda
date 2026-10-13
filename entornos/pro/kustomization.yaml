@@ -1,32 +1,24 @@
+# entornos/pro/kustomization.yaml
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../base
-  - 91-escalado.yaml            # el HPA de api solo existe en pro
+  - 91-escalado.yaml
   - httproute.yaml              # la ruta de la tienda, desde el Gateway de plataforma
+components:
+  - ../../componentes/recomendador
 images:
+  # la etiqueta se queda pegada al digest: es lo único legible
   - name: tienda/web
-    newTag: 1.4.2
+    newTag: 1.4.2@sha256:b6b6573519779a241b0627b0b04b4db0dcbad75a8dfd67e49040d249e73bf183
   - name: tienda/api
-    newTag: 2.1.0               # la versión que corre en pro, escrita una vez
-replacements:
-  - source:
-      kind: Rollout
-      name: api
-      fieldPath: spec.template.spec.containers.[name=api].image
-      options:
-        delimiter: ":"          # tienda/api:2.1.0 -> ["tienda/api", "2.1.0"]
-        index: 1                # y se queda con la segunda parte
-    targets:
-      - select:
-          kind: Rollout
-          name: api
-        fieldPaths:
-          - metadata.labels.[app.kubernetes.io/version]
-          - spec.template.metadata.labels.[app.kubernetes.io/version]
-        options:
-          create: true          # si la etiqueta no existe, la crea
+    newTag: 2.2.0@sha256:a2211dcfa9a959619c97309ecbecc6ed8be250cb9bcb0093b3fdcd61ea9b4f0f
+  - name: postgres
+    newTag: 16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+  - name: redis
+    newTag: 7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
 patches:
+  - path: api-log-level.yaml     # y el que quita replicas para el HPA
   - target:
       group: argoproj.io
       kind: Rollout
@@ -37,9 +29,20 @@ patches:
         value: 2
       - op: remove              # el HPA es el dueño de replicas
         path: /spec/replicas
-  - path: api-log-level.yaml
-components:
-  - ../../componentes/recomendador
+  # La versión, escrita al lado del digest y cambiada en el mismo commit. El
+  # replacements que la copiaba de la imagen se fue: con el digest copiaba
+  # «2.2.0@sha256», y la arroba no vale en una etiqueta.
+  - target:
+      group: argoproj.io
+      kind: Rollout
+      name: api
+    patch: |-
+      - op: replace
+        path: /metadata/labels/app.kubernetes.io~1version
+        value: "2.2.0"
+      - op: replace
+        path: /spec/template/metadata/labels/app.kubernetes.io~1version
+        value: "2.2.0"
 # El esquema de Rollout, para que Kustomize sepa fundir listas por nombre en un
 # kind que no conoce. Sin él, el patch de api-log-level.yaml sustituye la
 # lista de contenedores entera por un contenedor sin imagen, y sin error.
