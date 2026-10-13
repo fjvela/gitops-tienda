@@ -1,0 +1,11 @@
+# Lo que nunca entra en el repositorio. Cada línea es algo que no va a llegar
+# al clúster, y se revisa como un manifiesto.
+
+# Los charts que descarga `kustomize build --enable-helm` junto a cada
+# kustomization.yaml de plataforma/. Anclado a propósito: un `charts/` a secas
+# coincide también con la carpeta charts/ de la raíz, la del chart de la tienda.
+/plataforma/*/charts/
+
+# Las dependencias empaquetadas de los charts propios: se reconstruyen desde
+# su Chart.lock con `helm dependency build`.
+/charts/*/charts/

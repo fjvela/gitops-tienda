@@ -1,0 +1,42 @@
+# La ruta de la tienda: lo que entra por el Gateway de `plataforma` y va a
+# `api` o a `web`. Vive en el overlay de producción, no en la base.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: tienda
+  namespace: tienda
+  labels:
+    app.kubernetes.io/name: gateway
+    app.kubernetes.io/instance: gateway-tienda
+    app.kubernetes.io/component: gateway
+    app.kubernetes.io/part-of: tienda
+spec:
+  parentRefs:
+    - name: gateway
+      group: gateway.networking.k8s.io
+      kind: Gateway
+      namespace: plataforma
+      sectionName: https
+  hostnames:
+    - "tienda.example.com"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api
+      backendRefs:
+        - name: api
+          group: ""
+          kind: Service
+          port: 80
+          weight: 1
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: web
+          group: ""
+          kind: Service
+          port: 80
+          weight: 1

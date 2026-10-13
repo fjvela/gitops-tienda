@@ -1,0 +1,8 @@
+# Gateway API, canal estándar: las CRDs que hasta aquí se daban por instaladas
+# y la entrada de la tienda. gateway-api.crds.yaml es el standard-install.yaml
+# de la v1.5.1 tal cual se publica; se actualiza sustituyéndolo entero.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - gateway-api.crds.yaml
+  - gateway.yaml

@@ -1,0 +1,25 @@
+# gitops-tienda/CODEOWNERS
+# Gana la última regla que coincide: el orden importa.
+#
+# En una organización los dueños son dos equipos, @tienda/plataforma y
+# @tienda/producto. Este repositorio vive en una cuenta personal, sin equipos,
+# así que aquí los dos son el mismo usuario; el equipo va al lado de cada línea.
+
+# Lo que ve el clúster entero lo aprueba plataforma
+/plataforma/        @fjvela     # @tienda/plataforma
+/politicas/         @fjvela     # @tienda/plataforma
+/argocd/            @fjvela     # @tienda/plataforma
+/flux/              @fjvela     # @tienda/plataforma
+/clusters/          @fjvela     # @tienda/plataforma
+
+# La tienda la aprueba producto
+/base/              @fjvela     # @tienda/producto
+/entornos/          @fjvela     # @tienda/producto
+/componentes/       @fjvela     # @tienda/producto
+/charts/            @fjvela     # @tienda/producto
+
+# Producción, los dos
+/entornos/pro/      @fjvela     # @tienda/producto @tienda/plataforma
+
+# Y quién aprueba qué lo aprueba plataforma
+/CODEOWNERS         @fjvela     # @tienda/plataforma

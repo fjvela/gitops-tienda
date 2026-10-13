@@ -17,6 +17,8 @@ que no lo cambia no tiene commit: su estado es el del anterior.
 | *Empaquetar: YAML plano* | El primer cambio que entra por pull request: las etiquetas `app.kubernetes.io/*` en todo `k8s/`, salvo la plantilla del Job `backups`, que es inmutable. Desde aquí `api` lleva su versión en tres sitios de `40-api.yaml`. El pull request que la sube a `2.2.0` se queda abierto y no está en la historia. |
 | *Kustomize en profundidad* | `k8s/` pasa a ser `base/`, con su `kustomization.yaml`, `LOG_LEVEL=info` en `api` y `web-config` fabricado desde `base/nginx.conf`. Nace `entornos/pro/`: la versión de imagen, el HPA (`91-escalado.yaml`), `LOG_LEVEL=warn` y el patch que quita `replicas` de `api`. El `recomendador` pasa a `componentes/recomendador/`. El Gateway espera en `base/opcional/`, fuera de la base, hasta *Estructura de repositorios*. |
 | *Helm en profundidad* | La tienda otra vez entera, como chart en `charts/tienda/` (versión `0.5.0`): plantillas, `_helpers.tpl`, `values.yaml` y `values-pro.yaml`, el hook `pre-upgrade` de `backups`, un `helm test` y la CRD de `Promocion` en `crds/`. Depende del library chart `charts/comun/`, con su `Chart.lock`. |
+| *Cómo elegir, y qué hay además* | Nada: no tiene commit. `plataforma/external-secrets/` es un ejemplo que se adelanta, y entra en *Secretos en un mundo declarativo*. |
+| *Estructura de repositorios* | La forma definitiva: un `CODEOWNERS` que dice quién aprueba cada carpeta, un `.gitignore` con sus patrones anclados y `plataforma/`, que nace casi vacía, con las CRDs de Gateway API y la entrada de la tienda (la `GatewayClass` y el `Gateway`). El `HTTPRoute` `tienda` pasa a `entornos/pro/`, y `base/opcional/` desaparece. |
 
 ## Cómo ver el estado de un capítulo
 
@@ -83,6 +85,9 @@ helm template tienda charts/tienda -n tienda -f charts/tienda/values-pro.yaml
 
 ## En qué se aparta del libro
 
+- **Los dueños del `CODEOWNERS` son usuarios, no equipos.** El repositorio
+  vive en una cuenta personal, sin equipos; el equipo que el libro pone en
+  cada línea va al lado, como comentario.
 - **El primer commit no se llama como en el libro.** El libro lo crea con el
   mensaje «La tienda, tal cual está desplegada»; aquí es «Los manifiestos de la
   tienda, tal cual se desplegaron». El contenido es el mismo.

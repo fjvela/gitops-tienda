@@ -1,0 +1,41 @@
+# La puerta de entrada de la tienda: la clase y el Gateway son del clúster, y
+# los aprueba plataforma. La ruta, que es de la tienda, está en entornos/pro/.
+#
+# El `controllerName` tiene que coincidir con el del controlador instalado; el
+# de abajo es el de NGINX Gateway Fabric. Con Istio sería
+# `istio.io/gateway-controller`.
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: tienda-gateway-class
+  labels:
+    app.kubernetes.io/part-of: tienda
+spec:
+  controllerName: gateway.nginx.org/nginx-gateway-controller
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: gateway
+  namespace: plataforma
+  labels:
+    app.kubernetes.io/name: gateway
+    app.kubernetes.io/instance: gateway-tienda
+    app.kubernetes.io/component: gateway
+    app.kubernetes.io/part-of: tienda
+spec:
+  gatewayClassName: tienda-gateway-class
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: tienda-tls        # hasta que llegue cert-manager, no existe
+      allowedRoutes:
+        namespaces:
+          from: Selector            # solo las rutas de tienda, no las de cualquiera
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: tienda   # la pone el API server

@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
   - ../../base
   - 91-escalado.yaml            # el HPA de api solo existe en pro
+  - httproute.yaml              # la ruta de la tienda, desde el Gateway de plataforma
 images:
   - name: tienda/web
     newTag: 1.4.2

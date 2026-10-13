@@ -1,0 +1,6 @@
+# Los add-ons del clúster, uno por carpeta. Hoy solo Gateway API; el resto
+# llega cada uno en el capítulo que lo necesita.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - gateway-api
