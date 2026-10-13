@@ -8,5 +8,6 @@ resources:
   - flux-system
   - gitrepository.yaml
   - plataforma.yaml
+  - politicas.yaml
   - tienda-pro.yaml
   - notificaciones.yaml

@@ -1,0 +1,31 @@
+# Ningún contenedor privilegiado. En tienda no añade nada a Pod Security; en
+# plataforma, cuya etiqueta es privileged, es lo único que lo impide.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: prohibido-privileged
+spec:
+  validationActions: [Audit]        # Deny cuando el informe esté a cero
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [argocd, flux-system, kube-system]
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  variables:
+    - name: contenedores
+      expression: >-
+        object.spec.containers
+        + object.spec.?initContainers.orValue([])
+        + object.spec.?ephemeralContainers.orValue([])
+  validations:
+    - expression: "variables.contenedores.all(c, !c.?securityContext.?privileged.orValue(false))"
+      message: "Los contenedores privilegiados están prohibidos."

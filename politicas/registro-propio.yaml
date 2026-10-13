@@ -1,0 +1,31 @@
+# Solo arranca lo que se ha replicado en el registro propio: un borrado en un
+# registro ajeno no puede dejar a la tienda sin cache un martes.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: registro-propio
+spec:
+  validationActions: [Audit]        # Deny cuando estén copiadas postgres, redis y fluent-bit
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [argocd, flux-system, kube-system]
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  variables:
+    - name: contenedores
+      expression: >-
+        object.spec.containers
+        + object.spec.?initContainers.orValue([])
+        + object.spec.?ephemeralContainers.orValue([])
+  validations:
+    - expression: "variables.contenedores.all(c, c.image.startsWith('registro.example.com/'))"
+      message: "Las imágenes vienen de registro.example.com."

@@ -7,3 +7,4 @@ resources:
   - argo-rollouts
   - external-secrets
   - reloader
+  - kyverno

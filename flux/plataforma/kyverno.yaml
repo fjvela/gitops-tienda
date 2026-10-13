@@ -1,0 +1,55 @@
+# El chart de plataforma/kyverno/ para Flux, que no ejecuta helmCharts:
+# la misma versión y los mismos valores. Si cambia uno, cambian los dos.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: kyverno
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: https://kyverno.github.io/kyverno
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kyverno
+  namespace: flux-system
+spec:
+  interval: 1h
+  releaseName: kyverno
+  targetNamespace: plataforma
+  chart:
+    spec:
+      chart: kyverno
+      version: 3.10.0
+      sourceRef:
+        kind: HelmRepository
+        name: kyverno
+  install:
+    crds: CreateReplace
+    createNamespace: true
+  upgrade:
+    crds: CreateReplace
+  values:
+    features:
+      # Las excepciones se habilitan aquí, y aquí se dice dónde se aceptan:
+      # solo en plataforma, que aprueba plataforma. En cualquier Namespace,
+      # cada equipo podría eximirse a sí mismo.
+      policyExceptions:
+        enabled: true
+        namespace: plataforma
+    config:
+      # De serie, el chart excluye de todas las políticas el Namespace
+      # donde se instala Kyverno, que aquí es plataforma entero. Sin esa
+      # exclusión le quedan las suyas, objeto a objeto y por nombre, en los
+      # resourceFilters del ConfigMap kyverno: léelas el día que se instala.
+      excludeKyvernoNamespace: false
+    reportsController:
+      rbac:
+        clusterRole:
+          # etiquetas-obligatorias y la mutación miran Rollouts: el repaso de
+          # fondo necesita leerlos, y Kyverno no se da permisos a sí mismo
+          # sobre una CRD que no es suya. Sin esto, las dos quedan NotReady.
+          extraResources:
+            - apiGroups: [argoproj.io]
+              resources: [rollouts]

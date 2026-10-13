@@ -1,0 +1,17 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: nada-de-latest
+policies:
+  - ../../../politicas/nada-de-latest.yaml
+resources:
+  - recursos.yaml
+results:
+  - policy: nada-de-latest
+    kind: Pod
+    resources: [con-etiqueta, con-digest, con-puerto-y-etiqueta]
+    result: pass
+  - policy: nada-de-latest
+    kind: Pod
+    resources: [latest, sin-etiqueta, con-puerto-sin-etiqueta]
+    result: fail

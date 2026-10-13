@@ -18,9 +18,16 @@ images:
   # Este bloque lo escribe Renovate: etiqueta y digest, y también los de
   # postgres y redis, que se reconstruyen con el mismo nombre.
   - name: tienda/web
+    newName: registro.example.com/tienda/web
     newTag: 1.5.0@sha256:88190580615beaff010eb3def847d728eba36edcbb11d26f3642c4a8bec632c8
   - name: tienda/api
+    newName: registro.example.com/tienda/api
     newTag: 2.2.0@sha256:a2211dcfa9a959619c97309ecbecc6ed8be250cb9bcb0093b3fdcd61ea9b4f0f   # dev va por delante de pro
+  # Las demás de la tienda no cambian de versión aquí, solo de registro.
+  - name: tienda/reports
+    newName: registro.example.com/tienda/reports
+  - name: tienda/holgazan
+    newName: registro.example.com/tienda/holgazan
   - name: postgres
     newTag: 16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
   - name: redis

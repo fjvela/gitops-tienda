@@ -10,3 +10,4 @@ resources:
   - external-secrets.yaml
   - ../../plataforma/external-secrets/vault-tienda.yaml
   - reloader.yaml
+  - kyverno.yaml

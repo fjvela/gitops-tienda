@@ -1,0 +1,39 @@
+# Las tres etiquetas con las que se inventaría un clúster. Mira los
+# controladores, no los Pods, a propósito: sobre Pods y sin exclude es la
+# política que bloquea al propio Argo CD.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: etiquetas-obligatorias
+spec:
+  validationActions: [Audit]        # Deny cuando el informe esté a cero
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [argocd, flux-system, kube-system]
+    resourceRules:
+      - apiGroups: [apps]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [deployments, statefulsets, daemonsets]
+      - apiGroups: [batch]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [cronjobs]
+      - apiGroups: [argoproj.io]
+        apiVersions: [v1alpha1]
+        operations: [CREATE, UPDATE]
+        resources: [rollouts]
+  variables:
+    - name: etiquetas
+      expression: "object.metadata.?labels.orValue({})"
+  validations:
+    - expression: >-
+        ['app.kubernetes.io/name', 'app.kubernetes.io/component', 'app.kubernetes.io/part-of']
+        .all(e, e in variables.etiquetas && variables.etiquetas[e] != '')
+      message: "Faltan app.kubernetes.io/name, component o part-of."

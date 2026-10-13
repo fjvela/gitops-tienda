@@ -1,0 +1,25 @@
+# Ningún volumen que venga del sistema de ficheros del nodo. agent lo
+# necesita, y su excepción está en excepciones/, con motivo, dueño y fecha.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: prohibido-hostpath
+spec:
+  validationActions: [Audit]        # Deny cuando el informe esté a cero
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [argocd, flux-system, kube-system]
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  validations:
+    - expression: "object.spec.?volumes.orValue([]).all(v, !has(v.hostPath))"
+      message: "Los volúmenes hostPath están prohibidos."
