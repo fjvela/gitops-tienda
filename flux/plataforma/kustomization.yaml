@@ -7,3 +7,6 @@ kind: Kustomization
 resources:
   - ../../plataforma/gateway-api
   - argo-rollouts.yaml
+  - external-secrets.yaml
+  - ../../plataforma/external-secrets/vault-tienda.yaml
+  - reloader.yaml

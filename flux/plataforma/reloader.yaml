@@ -1,0 +1,39 @@
+# El chart de plataforma/reloader/ para Flux, que no ejecuta helmCharts:
+# la misma versión y los mismos valores. Si cambia uno, cambian los dos.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: reloader
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: https://stakater.github.io/stakater-charts
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: reloader
+  namespace: flux-system
+spec:
+  interval: 1h
+  releaseName: reloader
+  targetNamespace: plataforma
+  chart:
+    spec:
+      chart: reloader
+      version: 2.2.17
+      sourceRef:
+        kind: HelmRepository
+        name: reloader
+  install:
+    crds: Skip
+    createNamespace: true
+  upgrade:
+    crds: Skip
+  values:
+    reloader:
+      # Una anotación en la plantilla de Pod, no una variable de entorno:
+      # la variable es un campo que Git no declara, y el motor lo vería
+      # como deriva.
+      reloadStrategy: annotations
+      isArgoRollouts: true # sin esto, Reloader no vigila los Rollout

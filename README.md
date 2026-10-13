@@ -28,6 +28,7 @@ que no lo cambia no tiene commit: su estado es el del anterior.
 | *Despliegue progresivo automático* | `api` deja de ser un Deployment y pasa a ser un `Rollout` de Argo Rollouts en `base/40-api.yaml`, con sus pasos, su `AnalysisTemplate` `tasa-errores` contra Prometheus y el Service `api-canary`; el Deployment `api-canary` desaparece. Argo Rollouts y su plugin de Gateway API entran en `plataforma/argo-rollouts/`. En `pro` el peso del `HTTPRoute` vuelve a 100/0 y lo mueve el controller; el HPA, los patches y el `replacements` apuntan al `Rollout`, y `tienda-entornos` deja fuera de la comparación los pesos y el hash de los selectores. |
 | *Cambios con estado* | La migración de esquema entra como Job en `base/85-migracion.yaml`, `migracion-2-2-0`: un hook `PreSync` en la wave 1, con la imagen de `api` y un `initContainer`, `volcado`, que deja un `pg_dump` en `backups-pvc` si el esquema va por detrás; `dev` lo quita. `db-credentials` pasa a ser también un hook `PreSync`, en la wave 0, para que la migración lea el del commit. `backups` vuelve a ser un CronJob nocturno con siete días de retención en su propio disco, `backups-pvc`, y `dev` deja de necesitar el patch que le quitaba el hook. |
 | *Promoción entre entornos* | Las imágenes viajan por `digest`: los tres overlays escriben etiqueta y huella pegadas por una arroba (`2.2.0@sha256:…`), también las de `postgres` y `redis`, y `api` llega a `pro` en `2.2.0`, la misma imagen que `dev` y `pre`. El `replacements` que copiaba la versión a la etiqueta se va, porque copiaría la arroba, y la versión se escribe al lado. Nace `renovate.json`: Renovate abre los pull requests de `dev` y no toca `pre` ni `pro`. |
+| *Secretos en un mundo declarativo* | `db-credentials` sale de Git: `base/10-config.yaml` desaparece, y cada entorno trae un `ExternalSecret` (`entornos/<entorno>/db-credentials.yaml`) que lo lee de Vault a través del `ClusterSecretStore` `vault-tienda`. En `plataforma/` entran external-secrets, con el `helmCharts` y el patch que se adelantaron en *Cómo elegir, y qué hay además*, y Reloader, que reinicia `api` cuando el Secret cambia. `.sops.yaml` pone una clave age por entorno y otra para `arranque/`, donde van los secretos del arranque, `github-token`, `gitops-tienda-auth` y `registro` cifrados y `gitops-tienda-firmas` en claro: ninguna `Application` los lee, se descifran y se aplican a mano. `CODEOWNERS` da `arranque/` y `.sops.yaml` a plataforma. |
 
 ## Cómo ver el estado de un capítulo
 
@@ -87,7 +88,8 @@ ghcr.io/fjvela/tienda-api:2.2.0` devuelve el mismo `digest` que fijan.
 `.github/workflows/validar.yaml` renderiza todo lo que haya en el árbol —cada
 directorio con `kustomization.yaml` con `kustomize build`, cada chart con
 `helm template`, y los directorios de YAML plano tal cual— y lo pasa por
-`kubeconform`. A mano, con lo que hay hoy:
+`kubeconform`. Después cuenta que el patch de external-secrets llegue a lo que
+se va a aplicar. A mano, con lo que hay hoy:
 
 ```sh
 kustomize build entornos/pro | kubeconform -strict -ignore-missing-schemas -summary
@@ -96,13 +98,25 @@ diff -u <(kustomize build base) <(kustomize build entornos/pro)   # lo que pro t
 
 helm package charts/comun -d charts/tienda/charts                 # el registro de comun es ficticio
 helm template tienda charts/tienda -n tienda -f charts/tienda/values-pro.yaml
+
+kustomize build --enable-helm plataforma/external-secrets | grep -c preStop   # 0 es un patch que no aplicó
+SOPS_AGE_KEY_FILE=arranque.agekey sops --decrypt arranque/github-token.enc.yaml
 ```
 
 ## Lo que no está en el repositorio
 
-Las credenciales no entran en Git, y hay que crearlas a mano en el clúster:
-`github-token` (el generador de pull requests de `tienda-pr`), y en Flux
-`flux-system` (la clave que crea `flux bootstrap`), `gitops-tienda-auth`,
+Las credenciales no entran en Git. `db-credentials` la escribe external-secrets
+desde Vault: hace falta un Vault en `https://vault.tienda.example.com` con el
+método `kubernetes` y el rol `tienda`, y un secreto con `username` y `password`
+en `kv`, en `tienda/dev/db`, `tienda/pre/db` y `tienda/pro/db`. Las claves
+privadas de age tampoco están: las cuatro públicas de `.sops.yaml` son de
+ejemplo, y para abrir lo cifrado de `arranque/` hay que generar las tuyas,
+volver a cifrarlo y aplicarlo descifrado: `github-token` (el generador de pull
+requests de `tienda-pr`), `gitops-tienda-auth` (con el que Flux lee el
+repositorio) y `registro` (el del registro de imágenes, en `plataforma`).
+`gitops-tienda-firmas` va en claro, porque son claves públicas: la de GitHub,
+que firma los *squash*, y la de quien empuje a `main` sin pasar por la forja. Y hay que crear a mano en el clúster, en Flux,
+`flux-system` (la clave que crea `flux bootstrap`),
 `slack-webhook` y `github-webhook-token`. Lo mismo los clústeres `dev` y `pre`,
 que se registran en Argo CD con `argocd cluster add`.
 
@@ -159,6 +173,18 @@ descarga para `linux-amd64`; en nodos `arm64` hay que cambiar la URL en
 - **La cuarta comprobación de la CI no está.** Que el `digest` exista en el
   registro y lo haya firmado tu cadena es una llamada a
   `registro.example.com`, que no existe.
+- **El nombre de la base de datos ya no sale del Secret.** El `ExternalSecret`
+  del libro trae `username` y `password`, y nada más: `db`, `api`, `backups` y
+  `reports` escriben `tienda` donde antes leían la clave `database`, como hace
+  la migración.
+- **El `ClusterSecretStore` vive con external-secrets**, en
+  `plataforma/external-secrets/vault-tienda.yaml`, y entra por el
+  `kustomization.yaml` del libro con un `resources` de más.
+- **Reloader necesita una línea para los `Rollout`.** Su chart solo da permiso
+  sobre ellos si el clúster los sirve, y al renderizar no hay clúster: el
+  `helmCharts` le dice que sí con `apiVersions`.
+- **El chart sigue llevando `db-credentials`**, con la contraseña de ejemplo
+  de siempre: el libro no vuelve a tocarlo.
 - **El Job de migración no vuelca la `db`.** El libro cuenta que el volcado
   pasa a ser su primer paso, y enseña el manifiesto sin el disco de las
   copias; aquí está tal cual lo enseña. `backups-pvc` (10 GiB, la clase por

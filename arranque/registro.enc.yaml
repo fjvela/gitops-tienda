@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: registro
+    namespace: plataforma
+type: kubernetes.io/dockerconfigjson
+stringData:
+    .dockerconfigjson: ENC[AES256_GCM,data:AAqAazsWyrHLGqSzHYaaYmTOWXoxqNFj3gxsIb61UDCzXGB8lf/xwp0q5wFrGqszcjy0x7j1UMlyih8UzKOn0xs7TH1qOQqDdbVjyw3/W+EvPw==,iv:tcQIgTgo0r0sKUq5D+XqVB/MBaiwB6m+I0LIWWiPZgI=,tag:0qS+cLpix9zFua7AxenzWQ==,type:str]
+sops:
+    age:
+        - recipient: age1c26rsmm5zmcq0jkvpy5u2xpugmx57xtgmat7uluyqc4rlpajkcvscpywdq
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBoZ0pYU0Y2MFN5bXQyUWdn
+            NmpKSExQYVhJSXl3eDBYYWhON2ttTkt3L1dBCnFZZG9tT25LRWx5SDhNVWt2WUdG
+            M2VuUmJNbW9MQ2lQZ3V6Qk0zN1pjQ3cKLS0tIE5IeHkvOXowektOaWxqejJuWDNC
+            azA1S2hVTFQwWnB5a0tsWkREblRrcmMK7nrOq6eCZnCupFdN/cUj4CwW7UHznkb1
+            y6H3nnu7BaR6pmSIS/m9LPsbXrAc4nWf0VVWLzPUdl/jBhdG5OvPzw==
+            -----END AGE ENCRYPTED FILE-----
+    lastmodified: "2026-12-13T16:10:31Z"
+    mac: ENC[AES256_GCM,data:pKpq2SKosjs84iRNyzzYvW6eYa34Xobv8SG0WBFp5YjjRaiWtiWu/BP7+ruHL1YX5dgN9fY96rkqCPYo9HSD684xVMFMdIKZV2poudKrGMuskgDl+ROl3R0PyMokuQrMqi3vAEaw0teb0EDpZJO5Wrz/b3PFbeMMDebGVSN/8V4=,iv:9xa+G9ttkxd/2mbFU3dIxNkvCHnp9gcHGHg6sFTElC4=,tag:tAbWBpYGutaO47fe6aN5IA==,type:str]
+    encrypted_regex: ^(data|stringData)$
+    version: 3.10.2

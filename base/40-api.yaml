@@ -62,6 +62,8 @@ metadata:
     app.kubernetes.io/version: "2.1.0"
     app.kubernetes.io/component: backend
     app.kubernetes.io/part-of: tienda
+  annotations:                       # el del Rollout, no el de la plantilla de Pod
+    secret.reloader.stakater.com/reload: db-credentials
 spec:
   replicas: 2
   selector:
@@ -121,14 +123,11 @@ spec:
                 secretKeyRef:
                   name: db-credentials
                   key: password
-            # Sin esto la api usaba su valor por defecto, que coincide con el
-            # Secret de puro milagro: el día que cambie `database`, `reports`
-            # seguiría funcionando y la api leería otra base sin decir nada.
+            # Sin esto la api usaba su valor por defecto. Antes salía del
+            # Secret; desde que db-credentials viene de Vault, el almacén guarda
+            # usuario y contraseña, y el nombre de la base se escribe aquí.
             - name: DB_NAME
-              valueFrom:
-                secretKeyRef:
-                  name: db-credentials
-                  key: database
+              value: tienda
             - name: LOG_LEVEL
               value: "info"
           # Arranca lento a propósito: por eso hay startupProbe.

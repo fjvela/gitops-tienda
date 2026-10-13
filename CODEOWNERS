@@ -11,6 +11,8 @@
 /argocd/            @fjvela     # @tienda/plataforma
 /flux/              @fjvela     # @tienda/plataforma
 /clusters/          @fjvela     # @tienda/plataforma
+/arranque/          @fjvela     # @tienda/plataforma
+/.sops.yaml         @fjvela     # @tienda/plataforma: quién puede descifrar qué
 
 # La tienda la aprueba producto
 /base/              @fjvela     # @tienda/producto

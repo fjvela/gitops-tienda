@@ -65,10 +65,7 @@ spec:
                       name: db-credentials
                       key: username
                 - name: POSTGRES_DB
-                  valueFrom:
-                    secretKeyRef:
-                      name: db-credentials
-                      key: database
+                  value: tienda               # el nombre no es secreto: no está en Vault
                 - name: PGPASSWORD      # pg_dump lee esta variable, no POSTGRES_PASSWORD
                   valueFrom:
                     secretKeyRef:
@@ -141,10 +138,7 @@ spec:
                       name: db-credentials
                       key: password
                 - name: DB_NAME
-                  valueFrom:
-                    secretKeyRef:
-                      name: db-credentials
-                      key: database
+                  value: tienda               # el nombre no es secreto: no está en Vault
               volumeMounts:
                 - name: informes
                   mountPath: /informes
