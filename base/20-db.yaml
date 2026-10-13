@@ -4,6 +4,8 @@ kind: Service
 metadata:
   name: db
   namespace: tienda
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
   labels:
     app: db
     app.kubernetes.io/name: db
@@ -23,6 +25,8 @@ kind: StatefulSet
 metadata:
   name: db
   namespace: tienda
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"   # Healthy antes de la migración (-1)
   labels:
     app.kubernetes.io/name: db
     app.kubernetes.io/instance: db-tienda

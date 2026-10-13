@@ -52,14 +52,17 @@ spec:
         cpu: 10m
         memory: 32Mi
 ---
-# La db solo acepta conexiones de api, backups y reports. web deja de poder
-# tocarla. Los dos últimos orígenes no son decorativos: sin ellos, el Job de
-# copia y el informe nocturno fallarían por red, no por credenciales.
+# La db solo acepta conexiones de api, de la migración (el volcado va en su
+# mismo Pod), de backups y de reports. web deja de poder tocarla. Ningún
+# origen es decorativo: sin ellos, la migración, el Job de copia y el informe
+# nocturno fallarían por red, no por credenciales.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: db-solo-desde-api
   namespace: tienda
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"   # la migración (-1) necesita su regla puesta
   labels:
     app.kubernetes.io/part-of: tienda
 spec:
@@ -73,6 +76,9 @@ spec:
         - podSelector:
             matchLabels:
               app: api
+        - podSelector:
+            matchLabels:
+              app: migracion
         - podSelector:
             matchLabels:
               app: backups

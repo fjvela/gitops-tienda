@@ -10,6 +10,7 @@ resources:
   - 60-agent.yaml
   - 70-entrada.yaml
   - 80-tareas.yaml
+  - 85-migracion.yaml            # el Job de la migración, un hook entre db y api
   - 90-politicas.yaml
 configMapGenerator:
   - name: web-config

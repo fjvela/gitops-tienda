@@ -1,0 +1,80 @@
+# base/85-migracion.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migracion-2-2-0
+  namespace: tienda
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "-1"         # detrás de db (-2), delante de api (0)
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        app: migracion                         # con ella entra en db
+    spec:
+      restartPolicy: Never
+      initContainers:
+        - name: volcado                        # antes de migrar, y solo si hay algo que migrar
+          image: postgres:16-alpine
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              timeout 60 sh -c 'until pg_isready -q; do sleep 2; done'   # hasta que db (PGHOST) conteste
+              actual=$(psql -tAc 'SELECT version FROM schema_migrations' 2>/dev/null || echo 0)
+              if [ "${actual:-0}" -ge "$VERSION_ESQUEMA" ]; then
+                echo "El esquema ya está en $actual: nada que migrar, nada que volcar"; exit 0
+              fi
+              pg_dump -Fc > "/backup/antes-de-$VERSION_ESQUEMA-$(date +%Y%m%d-%H%M).dump"
+          env:
+            - name: VERSION_ESQUEMA
+              value: "7"                       # la última migración que trae api 2.2.0
+            - name: PGHOST
+              value: db
+            - name: PGDATABASE
+              value: tienda
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: username
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: password
+          volumeMounts:
+            - name: backup
+              mountPath: /backup
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+      containers:
+        - name: migracion
+          image: tienda/api:2.1.0              # la etiqueta la fija el overlay
+          args: ["migrate", "up"]
+          env:
+            - name: PGHOST
+              value: db
+            - name: PGDATABASE
+              value: tienda                    # libpq no lo adivina
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: username
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: password
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+      volumes:
+        - name: backup
+          persistentVolumeClaim:
+            claimName: backups-pvc             # el de backups: ReadWriteOnce

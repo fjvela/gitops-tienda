@@ -52,6 +52,25 @@ replacements:                   # en la misma capa que images, como en pro
         options:
           create: true
 patches:
+  - target:                     # dev migra sin volcar: su db no tiene disco
+      kind: Job
+    patch: |-
+      - op: replace             # pero espera a db: la NetworkPolicy tarda en admitir un Pod nuevo
+        path: /spec/template/spec/initContainers/0/name
+        value: espera
+      - op: replace
+        path: /spec/template/spec/initContainers/0/args
+        value: ["timeout 60 sh -c 'until pg_isready -q; do sleep 2; done'"]
+      - op: remove
+        path: /spec/template/spec/initContainers/0/volumeMounts
+      - op: remove
+        path: /spec/template/spec/volumes
+  - target:                     # sin volcado nadie monta el disco: a la wave 0, que no espera
+      kind: PersistentVolumeClaim
+      name: backups-pvc
+    patch: |-
+      - op: remove
+        path: /metadata/annotations/argocd.argoproj.io~1sync-wave
   - target:
       kind: StatefulSet
       name: db
@@ -63,14 +82,6 @@ patches:
         value:
           - name: datos
             emptyDir: {}
-  - target:
-      kind: Job
-      name: backups
-    patch: |-
-      - op: remove              # sin hook: dev no vuelca la db antes de cada sync
-        path: /metadata/annotations/argocd.argoproj.io~1hook
-      - op: remove
-        path: /metadata/annotations/argocd.argoproj.io~1hook-delete-policy
   - target:
       group: argoproj.io
       kind: Rollout
