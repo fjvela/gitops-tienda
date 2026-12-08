@@ -108,6 +108,7 @@ jobs:
           #   fichero no están (hack/kyverno-namespaces.yaml dice por qué).
           # Un entorno por pasada, cada uno con plataforma, como en su clúster:
           #   con dos Namespaces tienda en la misma pasada, la CLI aborta.
+          # --registry: verificar-firma sale al registro, aquí como en admisión.
           set -euo pipefail
           salida=$(mktemp -d); mkdir "$salida/render"
           for e in dev pre pro; do kustomize build "entornos/$e" > "$salida/render/$e.yaml"; done
@@ -120,7 +121,8 @@ jobs:
           deny=$(grep -l '^  validationActions: \[Deny\]' politicas/*.yaml || true)
           for e in dev pre pro; do
             banderas=(--exceptions-within-policies --crd-paths "$salida/crds.yaml"
-              -f hack/kyverno-namespaces.yaml --output-dir "$salida/mutados-$e"
+              -f hack/kyverno-namespaces.yaml --registry
+              --output-dir "$salida/mutados-$e"
               --resource "$salida/render/$e.yaml" --resource "$salida/render/plataforma.yaml")
             echo "== $e"
             # Los incumplimientos también salen con 1, así que no rompen; una

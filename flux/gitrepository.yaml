@@ -10,3 +10,7 @@ spec:
     branch: main                  # o tag, semver, commit
   secretRef:
     name: gitops-tienda-auth      # token de solo lectura
+  verify:                         # el commit de main, firmado por alguien de la lista
+    mode: HEAD
+    secretRef:
+      name: gitops-tienda-firmas  # las claves públicas, una .asc por persona
