@@ -26,11 +26,13 @@ spec:
         kind: HelmRepository
         name: kyverno
   install:
-    crds: CreateReplace
+    crds: Skip
     createNamespace: true
   upgrade:
-    crds: CreateReplace
+    crds: Skip
   values:
+    crds:
+      install: false # los subcharts de CRDs (crds y kyverno-api), tampoco
     features:
       # Las excepciones se habilitan aquí, y aquí se dice dónde se aceptan:
       # solo en plataforma, que aprueba plataforma. En cualquier Namespace,

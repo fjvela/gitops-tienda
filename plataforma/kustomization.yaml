@@ -1,10 +1,18 @@
-# Los add-ons del clúster, uno por carpeta. Cada uno llega en el capítulo que
-# lo necesita; Bootstrap y el huevo y la gallina los ordena.
+# Los add-ons del clúster, uno por carpeta, en el orden de sus waves. Cada
+# carpeta lleva la suya: lo que no puede llegar antes que otra cosa lo dice
+# ahí, no en el orden de esta lista. argocd/ no está: tiene su Application.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - gateway-api
-  - argo-rollouts
-  - external-secrets
-  - reloader
-  - kyverno
+  - namespaces.yaml             # -3  plataforma y observabilidad
+  - cilium                      # -3  el CNI, adoptado
+  - aws-ebs-csi-driver          # -3  el driver CSI, adoptado
+  - crds                        # -2  el tipo, no el controlador
+  - cert-manager                # -1  y el certificado tienda-tls
+  - nginx-gateway-fabric        # -1  el controlador de Gateway API y su clase
+  - external-secrets            # -1  y el almacén vault-tienda
+  - gateway-api                 #  0  el Gateway
+  - argo-rollouts               #  0
+  - reloader                    #  0
+  - kyverno                     #  0
+  - observabilidad              #  1  Prometheus: mira a los demás

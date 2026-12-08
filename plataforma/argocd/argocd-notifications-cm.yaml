@@ -1,0 +1,21 @@
+# El aviso que importa: una Application Synced y Degraded, que Git describe
+# perfectamente y nadie más avisa. Va al canal de la guardia. El token de
+# Slack está en el Secret argocd-notifications-secret, fuera de Git.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-notifications-cm
+data:
+  service.slack: |
+    token: $slack-token
+  template.app-degradada: |
+    message: |
+      {{.app.metadata.name}} está {{.app.status.health.status}} con el commit {{.app.status.sync.revision}}.
+  trigger.on-health-degraded: |
+    - when: app.status.health.status == 'Degraded'
+      send: [app-degradada]
+  subscriptions: |
+    - recipients:
+        - slack:tienda-guardia
+      triggers:
+        - on-health-degraded

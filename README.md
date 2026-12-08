@@ -31,6 +31,7 @@ que no lo cambia no tiene commit: su estado es el del anterior.
 | *Secretos en un mundo declarativo* | `db-credentials` sale de Git: `base/10-config.yaml` desaparece, y cada entorno trae un `ExternalSecret` (`entornos/<entorno>/db-credentials.yaml`) que lo lee de Vault a través del `ClusterSecretStore` `vault-tienda`. En `plataforma/` entran external-secrets, con el `helmCharts` y el patch que se adelantaron en *Cómo elegir, y qué hay además*, y Reloader, que reinicia `api` cuando el Secret cambia. `.sops.yaml` pone una clave age por entorno y otra para `arranque/`, donde van los secretos del arranque, `github-token`, `gitops-tienda-auth` y `registro` cifrados y `gitops-tienda-firmas` en claro: ninguna `Application` los lee, se descifran y se aplican a mano. `CODEOWNERS` da `arranque/` y `.sops.yaml` a plataforma. |
 | *Políticas como código* | Nace `politicas/`, con las seis políticas de Kyverno del catálogo, `ValidatingPolicy` en CEL y todas en `Audit` (nada de `latest`, `requests` obligatorios, registro propio, etiquetas obligatorias, sin `hostPath` y sin `privileged`), la `MutatingPolicy` que pone `app.kubernetes.io/part-of`, y en `politicas/excepciones/` la `PolicyException` de `agent`, que lee `/var/log`. Kyverno 1.20 entra en `plataforma/kyverno/`, con las excepciones habilitadas solo en `plataforma`. La `Application` `politicas` las despliega, y la CI las pasa contra el render de los tres entornos y de la plataforma. Los overlays dicen de qué registro viene cada imagen de la tienda, con `newName: registro.example.com/tienda/…`, y `hack/pruebas/` guarda los casos de `nada-de-latest`, el del puerto del registro incluido. |
 | *Cadena de suministro* | La séptima política, `politicas/verificar-firma.yaml`, una `ImageValidatingPolicy`: exige que las imágenes de `registro.example.com/tienda/*` traigan la firma keyless de la CI de `fjvela/tienda`. Entra en `Audit`, con `mutateDigest: false`. La CI pasa a la CLI de Kyverno `--registry`. El `GitRepository` de Flux solo acepta commits firmados (`verify`, modo `HEAD`). |
+| *Bootstrap y el huevo y la gallina* | `plataforma/` se completa y se ordena por waves, una por carpeta: el CNI y el driver CSI adoptados (-3), las CRDs de todos en `plataforma/crds/` (-2), cert-manager con `tienda-tls`, el controlador de Gateway API y external-secrets (-1), el `Gateway`, Argo Rollouts, Reloader y Kyverno (0) y Prometheus (1). Los Namespaces `plataforma` y `observabilidad` pasan de `base/` a `plataforma/`. Argo CD se gestiona a sí mismo desde `plataforma/argocd/` —base remota con el `ref` fijado, sus ConfigMaps y los dos `AppProject`—, y en `argocd/` nace la aplicación raíz con sus hijas `argocd`, `plataforma` y `politicas`. En `entornos/pro/`, `reports` recibe su ServiceAccount, `reports-sa`, con el rol de IAM, y el bucket de informes. |
 
 ## Cómo ver el estado de un capítulo
 
@@ -125,21 +126,35 @@ kyverno apply politicas/ --exceptions-within-policies \
 Termina así, con las siete en `Audit`:
 
 ```text
-pass: 100, fail: 27, warn: 0, error: 0, skip: 7
+pass: 122, fail: 45, warn: 0, error: 0, skip: 7
 ```
 
-Los 27 fallos son tres conversaciones: 18 de `registro-propio` (lo que no viene
+Los 45 fallos son tres conversaciones: 25 de `registro-propio` (lo que no viene
 de `registro.example.com`: las imágenes públicas de `cache`, `db`, `backups`, el volcado de la migración y `agent`, y los
-charts de `plataforma/`), 5 de
+charts de `plataforma/`), 12 de
 `requests-obligatorios` (los
-controladores de los charts de `plataforma/`) y 4 de `etiquetas-obligatorias`
-(los Deployments de external-secrets y Reloader, sin `component`). El `skip` es
-la excepción de `agent` y la mutación que no tuvo nada que poner. La CLI cuenta
-como fallo también lo que está en `Audit` y sale con 1: `--audit-warn` no hace
-nada con las políticas en CEL. Por eso el workflow la pasa dos veces por
-entorno, todas para leer y solo las que estén en `Deny` para romper.
+controladores de los charts de `plataforma/`) y 8 de `etiquetas-obligatorias`
+(los Deployments de los charts de `plataforma/`, sin `component`). El CNI y el
+driver CSI no salen: viven en `kube-system`, que las seis excluyen. El `skip`
+es la excepción de `agent` y la mutación que no tuvo nada que poner. La CLI
+cuenta como fallo también lo que está en `Audit` y sale con 1: `--audit-warn`
+no hace nada con las políticas en CEL. Por eso el workflow la pasa dos veces
+por entorno, todas para leer y solo las que estén en `Deny` para romper.
 `verificar-firma` no sale en la cuenta: mira Pods, no genera reglas para los
 controladores, y en el render no hay ningún Pod.
+
+## Levantarlo sobre un clúster vacío
+
+Desde *Bootstrap y el huevo y la gallina*, dos pasos a mano y una espera:
+
+```sh
+kubectl apply -k plataforma/argocd/ --server-side --force-conflicts   # Argo CD y los dos AppProject
+kubectl apply -f argocd/raiz.yaml                                     # la raíz despliega todo lo demás
+argocd app wait raiz --timeout 1800
+```
+
+Antes, mira *Lo que no está en el repositorio* y *En qué se aparta del libro*:
+la plataforma adopta un CNI y un driver CSI que tienen que ser los del clúster.
 
 ## Lo que no está en el repositorio
 
@@ -153,7 +168,9 @@ volver a cifrarlo y aplicarlo descifrado: `github-token` (el generador de pull
 requests de `tienda-pr`), `gitops-tienda-auth` (con el que Flux lee el
 repositorio) y `registro` (el del registro de imágenes, en `plataforma`).
 `gitops-tienda-firmas` va en claro, porque son claves públicas: la de GitHub,
-que firma los *squash*, y la de quien empuje a `main` sin pasar por la forja. Y hay que crear a mano en el clúster, en Flux,
+que firma los *squash*, y la de quien empuje a `main` sin pasar por la forja. Y hay que crear a mano en el clúster:
+`argocd-notifications-secret` con la clave `slack-token` (los avisos al canal
+`tienda-guardia`), y en Flux
 `flux-system` (la clave que crea `flux bootstrap`),
 `slack-webhook` y `github-webhook-token`. Lo mismo los clústeres `dev` y `pre`,
 que se registran en Argo CD con `argocd cluster add`.
@@ -163,11 +180,16 @@ SQL de su versión: con `args: ["migrate", "up"]` el contenedor ejecuta
 `/api migrate up`, que aplica lo que falte y no hace nada si el esquema ya
 está al día. Si la base de datos va por delante de la imagen, se niega.
 
-Tampoco está Prometheus: el `AnalysisTemplate` le pregunta a
-`http://prometheus.observabilidad:9090`, y hasta *Bootstrap y el huevo y la
-gallina* nada lo instala. El plugin de Gateway API de Argo Rollouts se
-descarga para `linux-amd64`; en nodos `arm64` hay que cambiar la URL en
-`plataforma/argo-rollouts/`.
+El `AnalysisTemplate` le pregunta a `http://prometheus.observabilidad:9090`,
+que instala `plataforma/observabilidad/` desde *Bootstrap y el huevo y la
+gallina*; antes, nada lo instala. Y la métrica que lee, `http_requests_total`
+con su código, la expone `api` en su puerto `http`. El plugin de
+Gateway API de Argo Rollouts se descarga para `linux-amd64`; en nodos `arm64`
+hay que cambiar la URL en `plataforma/argo-rollouts/`.
+
+Fuera del repositorio quedan también la StorageClass `fast-ssd`, que es de la
+capa de infraestructura, el registro DNS de `tienda.example.com` y la
+dirección del `Gateway`.
 
 ## En qué se aparta del libro
 
@@ -221,14 +243,35 @@ descarga para `linux-amd64`; en nodos `arm64` hay que cambiar la URL en
 - **Reloader necesita una línea para los `Rollout`.** Su chart solo da permiso
   sobre ellos si el clúster los sirve, y al renderizar no hay clúster: el
   `helmCharts` le dice que sí con `apiVersions`.
+- **`verificar-firma` no sale de `Audit`.** El libro la enseña ya en
+  `Enforce` y con `mutateDigest: true`, que es el paso siguiente; aquí está en
+  el estado con el que entra.
+- **La plataforma adopta un CNI y un driver CSI concretos: Cilium y el de EBS.**
+  El libro no dice cuáles. Los dos se instalan con los `values` de serie, y
+  adoptar es justo lo contrario: los `values` tienen que ser los de la
+  instalación que ya corre en el clúster. En un clúster con otra red, como
+  `kind` o `k3s`, hay que quitar `cilium` y `aws-ebs-csi-driver` de
+  `plataforma/kustomization.yaml` antes del primer sync.
+- **La `GatewayClass` la crea el controlador.** El chart de NGINX Gateway
+  Fabric fabrica la suya y solo atiende a esa, así que se llama
+  `tienda-gateway-class` y sale de `gateway.yaml`. Las CRDs propias del
+  controlador (`gateway.nginx.org`) van con él: la lista de `plataforma/crds/`
+  del libro tiene cinco ficheros y no las nombra.
+- **`tienda-tls` es autofirmado.** Ninguna autoridad pública firma
+  `tienda.example.com`; con un dominio de verdad, el `ClusterIssuer` de
+  `plataforma/cert-manager/tienda-tls.yaml` pasa a ser uno de ACME.
+- **Los Namespaces `plataforma` y `observabilidad` son de `plataforma/`.**
+  En `base/` el `Gateway` y los add-ons dependían de que la tienda se
+  aplicara antes que ellos, y en Flux `plataforma` esperaba a un Namespace
+  que solo creaba `tienda-pro`, que a su vez esperaba a `plataforma`.
+- **Las CRDs de `plataforma/crds/` son ficheros generados**, cada uno con el
+  comando que lo produce en su cabecera; el de cert-manager y el de Gateway
+  API son los que publica cada proyecto, tal cual.
 - **Kyverno vigila también `plataforma`.** De serie, su chart excluye el
   Namespace donde se instala, y aquí es `plataforma`: la excepción de `agent`
   no haría falta y `prohibido-privileged` no vería nada. Con
   `excludeKyvernoNamespace: false` le quedan sus propias exclusiones, por
   nombre, en los `resourceFilters` del ConfigMap `kyverno`.
-- **La `Application` `politicas` está en el proyecto `default`** hasta
-  *Bootstrap y el huevo y la gallina*: el `AppProject` `tienda` no admite
-  kinds de clúster, y el de plataforma todavía no existe.
 - **El chart sigue llevando `db-credentials`**, con la contraseña de ejemplo
   de siempre: el libro no vuelve a tocarlo.
 - **El Job de migración no vuelca la `db`.** El libro cuenta que el volcado

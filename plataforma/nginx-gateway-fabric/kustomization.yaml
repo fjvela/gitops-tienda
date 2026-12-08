@@ -1,0 +1,18 @@
+# El controlador de Gateway API: NGINX Gateway Fabric, el que nombra la
+# GatewayClass. Su chart crea la GatewayClass, y se llama como la de la tienda.
+# Sus CRDs propias (gateway.nginx.org) vienen con él; las de Gateway API, en
+# plataforma/crds/.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+commonAnnotations:
+  argocd.argoproj.io/sync-wave: "-1"
+helmCharts:
+  - name: nginx-gateway-fabric
+    repo: oci://ghcr.io/nginx/charts
+    version: 2.7.2
+    releaseName: nginx-gateway-fabric
+    namespace: plataforma
+    includeCRDs: true
+    valuesInline:
+      nginxGateway:
+        gatewayClassName: tienda-gateway-class

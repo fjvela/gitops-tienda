@@ -31,7 +31,7 @@ spec:
   upgrade:
     crds: Skip
   values:
-    installCRDs: true # el chart las trae como plantillas
+    installCRDs: false # el chart las trae como plantillas; van en plataforma/crds/
     controller:
       # El plugin de Gateway API no viene dentro: se declara aquí, en el
       # ConfigMap argo-rollouts-config, y el controller lo descarga al

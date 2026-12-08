@@ -1,0 +1,32 @@
+# Los add-ons del clúster: la carpeta plataforma/ entera, en un solo sync y
+# en el orden de las waves que lleva cada carpeta. Llega antes que la tienda.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: plataforma
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: plataforma
+  source:
+    repoURL: https://github.com/fjvela/gitops-tienda
+    targetRevision: main
+    path: plataforma
+  destination:
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+      allowEmpty: false
+    retry:                             # un webhook que aún no contesta, otra vuelta
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+    syncOptions:
+      - ServerSideApply=true           # las CRDs no caben en la anotación de apply

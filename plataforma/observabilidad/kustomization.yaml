@@ -1,0 +1,44 @@
+# Prometheus, el que contesta al AnalysisTemplate tasa-errores en
+# http://prometheus.observabilidad:9090. Llega el último: mira a los demás.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+commonAnnotations:
+  argocd.argoproj.io/sync-wave: "1"
+helmCharts:
+  - name: prometheus
+    repo: https://prometheus-community.github.io/helm-charts
+    version: 29.34.0
+    releaseName: prometheus
+    namespace: observabilidad
+    valuesInline:
+      alertmanager:
+        enabled: false
+      kube-state-metrics:
+        enabled: false
+      prometheus-node-exporter:
+        enabled: false
+      prometheus-pushgateway:
+        enabled: false
+      server:
+        fullnameOverride: prometheus
+        service:
+          servicePort: 9090
+      # Las métricas de api, con las dos etiquetas que lee el análisis:
+      # service, y pod_hash, que sale del hash que el Rollout pone en cada Pod.
+      extraScrapeConfigs: |
+        - job_name: tienda-api
+          kubernetes_sd_configs:
+            - role: pod
+              namespaces:
+                names: [tienda]
+          relabel_configs:
+            - source_labels: [__meta_kubernetes_pod_label_app]
+              regex: api
+              action: keep
+            - source_labels: [__meta_kubernetes_pod_container_port_name]
+              regex: http
+              action: keep
+            - source_labels: [__meta_kubernetes_pod_label_app]
+              target_label: service
+            - source_labels: [__meta_kubernetes_pod_label_rollouts_pod_template_hash]
+              target_label: pod_hash
