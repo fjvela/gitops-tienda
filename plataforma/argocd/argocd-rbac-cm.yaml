@@ -1,0 +1,10 @@
+# Las reglas globales de Argo CD. Las de la tienda están en su AppProject
+# (el rol desarrollo, para el grupo tienda-dev); lo que no se nombre, de solo
+# lectura.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-rbac-cm
+data:
+  policy.default: role:readonly
+  scopes: '[groups]'

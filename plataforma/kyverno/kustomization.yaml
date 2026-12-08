@@ -2,6 +2,8 @@
 # Vive en plataforma, que es justo donde más falta hacen las reglas.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+commonAnnotations:
+  argocd.argoproj.io/sync-wave: "0"
 
 helmCharts:
   - name: kyverno
@@ -9,9 +11,11 @@ helmCharts:
     version: 3.10.0                 # Kyverno v1.20.0
     releaseName: kyverno
     namespace: plataforma
-    includeCRDs: true
+    includeCRDs: false              # las CRDs viven en plataforma/crds/
     skipTests: true                 # los Pods de helm test no son parte de la instalación
     valuesInline:
+      crds:
+        install: false              # los subcharts de CRDs (crds y kyverno-api), tampoco
       features:
         # Las excepciones se habilitan aquí, y aquí se dice dónde se aceptan:
         # solo en plataforma, que aprueba plataforma. En cualquier Namespace,

@@ -1,0 +1,22 @@
+# El certificado del listener https del Gateway. tienda.example.com no lo
+# firma ninguna autoridad pública, así que el emisor es autofirmado; con un
+# dominio de verdad, aquí va un ClusterIssuer de ACME.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: tienda-autofirmado
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: tienda-tls
+  namespace: plataforma
+spec:
+  secretName: tienda-tls            # el que nombra el Gateway
+  dnsNames:
+    - tienda.example.com
+  issuerRef:
+    kind: ClusterIssuer
+    name: tienda-autofirmado

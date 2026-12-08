@@ -1,4 +1,5 @@
-# Los tres Namespaces del sistema. Nada del libro vive fuera de aquí.
+# El Namespace de la tienda. Los de la plataforma y la observabilidad los crea
+# plataforma/, que llega antes: cada objeto, un dueño.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -13,25 +14,3 @@ metadata:
     # al nivel bueno. Ponerlos iguales no aporta nada.
     pod-security.kubernetes.io/warn: restricted
     pod-security.kubernetes.io/warn-version: v1.36
----
-# `plataforma` acepta lo que toca el nodo o deja entrar tráfico: el agent y el gateway.
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: plataforma
-  labels:
-    app.kubernetes.io/part-of: tienda
-    pod-security.kubernetes.io/enforce: privileged
----
-# `observabilidad` queda reservado para Prometheus, Grafana y Loki, que este
-# repositorio no despliega. Se etiqueta igualmente: un Namespace sin etiquetas
-# de PSA hereda `privileged` en silencio, y un Namespace vacío de hoy es el
-# Namespace descuidado de mañana.
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: observabilidad
-  labels:
-    app.kubernetes.io/part-of: tienda
-    pod-security.kubernetes.io/enforce: baseline
-    pod-security.kubernetes.io/warn: restricted

@@ -1,0 +1,13 @@
+# La identidad con la que reports escribe en el bucket de los informes.
+# El rol y el bucket los crea Terraform: aquí el rol solo se nombra.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: reports-sa
+  namespace: tienda
+  labels:
+    app.kubernetes.io/name: reports
+    app.kubernetes.io/component: reporting
+    app.kubernetes.io/part-of: tienda
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::111122223333:role/tienda-reports

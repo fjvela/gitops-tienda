@@ -1,0 +1,17 @@
+# reports, en producción: con la ServiceAccount del rol y el bucket al que sube.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: reports
+  namespace: tienda
+spec:
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          serviceAccountName: reports-sa
+          containers:
+            - name: reports
+              env:
+                - name: INFORMES_BUCKET
+                  value: s3://tienda-informes-pro    # lo crea Terraform

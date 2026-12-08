@@ -1,0 +1,17 @@
+# Argo CD instalándose a sí mismo. Se aplica a mano una sola vez, con
+#   kubectl apply -k plataforma/argocd/ --server-side --force-conflicts
+# (si falla porque AppProject aún no existe como tipo, se repite tal cual)
+# y desde ahí lo vigila la Application argocd (argocd/argocd.yaml). La versión
+# es el ref de la base remota: subirla es cambiar esa línea.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: argocd
+resources:
+  - namespace.yaml
+  - https://github.com/argoproj/argo-cd//manifests/cluster-install?ref=v3.5.5
+  - proyecto-plataforma.yaml    # existen antes que la primera Application que los nombra
+  - proyecto-tienda.yaml
+patches:
+  - path: argocd-cm.yaml
+  - path: argocd-rbac-cm.yaml
+  - path: argocd-notifications-cm.yaml

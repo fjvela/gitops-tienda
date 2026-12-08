@@ -1,0 +1,41 @@
+# Lo que antes se añadió a mano a argocd-cm, ahora en Git.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cm
+data:
+  # plataforma/ renderiza sus add-ons desde sus charts, con helmCharts.
+  kustomize.buildOptions: --enable-helm
+  # La salud de una Promocion: la que dice su operador en la condición Ready.
+  resource.customizations.health.tienda.example.com_Promocion: |
+    local hs = {}
+    if obj.status ~= nil and obj.status.conditions ~= nil then
+      for _, c in ipairs(obj.status.conditions) do
+        if c.type == "Ready" then
+          if c.status == "True" then
+            hs.status = "Healthy"
+          else
+            hs.status = "Degraded"     -- Ready=False: el operador dice por qué
+          end
+          hs.message = c.message
+          return hs
+        end
+      end
+    end
+    hs.status = "Progressing"          -- sin condición todavía: nadie la ha atendido
+    hs.message = "esperando al operador"
+    return hs
+  # La salud de una Application hija: sin esto, la raíz no espera a nadie y
+  # sus waves se cumplen en un segundo. Hasta que la hija termina un sync no
+  # vale su salud: los objetos que faltan por crear no cuentan en ella. Por
+  # eso nada en argocd/ puede llevar una wave posterior a la de raiz.
+  resource.customizations.health.argoproj.io_Application: |
+    hs = {}
+    hs.status = "Progressing"
+    hs.message = "esperando a que termine su primer sync"
+    if obj.status ~= nil and obj.status.health ~= nil
+        and obj.status.history ~= nil and #obj.status.history > 0 then
+      hs.status = obj.status.health.status        -- hereda la salud de la hija
+      hs.message = obj.status.health.message or ""
+    end
+    return hs

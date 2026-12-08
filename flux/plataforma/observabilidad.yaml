@@ -1,0 +1,64 @@
+# El chart de plataforma/observabilidad/ para Flux, que no ejecuta helmCharts:
+# la misma versión y los mismos valores. Si cambia uno, cambian los dos.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: prometheus
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: https://prometheus-community.github.io/helm-charts
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: prometheus
+  namespace: flux-system
+spec:
+  interval: 1h
+  releaseName: prometheus
+  targetNamespace: observabilidad
+  chart:
+    spec:
+      chart: prometheus
+      version: 29.34.0
+      sourceRef:
+        kind: HelmRepository
+        name: prometheus
+  install:
+    crds: Skip
+    createNamespace: true
+  upgrade:
+    crds: Skip
+  values:
+    alertmanager:
+      enabled: false
+    kube-state-metrics:
+      enabled: false
+    prometheus-node-exporter:
+      enabled: false
+    prometheus-pushgateway:
+      enabled: false
+    server:
+      fullnameOverride: prometheus
+      service:
+        servicePort: 9090
+    # Las métricas de api, con las dos etiquetas que lee el análisis:
+    # service, y pod_hash, que sale del hash que el Rollout pone en cada Pod.
+    extraScrapeConfigs: |
+      - job_name: tienda-api
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces:
+              names: [tienda]
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_label_app]
+            regex: api
+            action: keep
+          - source_labels: [__meta_kubernetes_pod_container_port_name]
+            regex: http
+            action: keep
+          - source_labels: [__meta_kubernetes_pod_label_app]
+            target_label: service
+          - source_labels: [__meta_kubernetes_pod_label_rollouts_pod_template_hash]
+            target_label: pod_hash

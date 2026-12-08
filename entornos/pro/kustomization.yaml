@@ -6,6 +6,7 @@ resources:
   - db-credentials.yaml          # el ExternalSecret: el valor está en Vault
   - 91-escalado.yaml
   - httproute.yaml              # la ruta de la tienda, desde el Gateway de plataforma
+  - reports-sa.yaml             # la identidad de reports para el bucket
 components:
   - ../../componentes/recomendador
 images:
@@ -31,6 +32,7 @@ images:
     newTag: 7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
 patches:
   - path: api-log-level.yaml     # y el que quita replicas para el HPA
+  - path: reports-bucket.yaml    # reports con esa identidad y su bucket
   - target:
       group: argoproj.io
       kind: Rollout

@@ -5,9 +5,17 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - ../../plataforma/gateway-api
-  - argo-rollouts.yaml
+  - ../../plataforma/namespaces.yaml
+  - cilium.yaml
+  - aws-ebs-csi-driver.yaml
+  - ../../plataforma/crds
+  - cert-manager.yaml
+  - ../../plataforma/cert-manager/tienda-tls.yaml
+  - nginx-gateway-fabric.yaml
   - external-secrets.yaml
   - ../../plataforma/external-secrets/vault-tienda.yaml
+  - ../../plataforma/gateway-api
+  - argo-rollouts.yaml
   - reloader.yaml
   - kyverno.yaml
+  - observabilidad.yaml

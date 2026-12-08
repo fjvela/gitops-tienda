@@ -1,8 +1,11 @@
-# Argo Rollouts: el controller que mueve el peso del HTTPRoute, y sus CRDs
+# Argo Rollouts: el controller que mueve el peso del HTTPRoute. Sus CRDs
 # (Rollout, AnalysisTemplate, AnalysisRun, ClusterAnalysisTemplate y
-# Experiment). Lo aprueba plataforma; el Rollout de api, que lo usa, producto.
+# Experiment) están en plataforma/crds/. Lo aprueba plataforma; el Rollout de
+# api, que lo usa, producto.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+commonAnnotations:
+  argocd.argoproj.io/sync-wave: "0"
 
 helmCharts:
   - name: argo-rollouts
@@ -11,7 +14,7 @@ helmCharts:
     releaseName: argo-rollouts
     namespace: plataforma
     valuesInline:
-      installCRDs: true             # el chart las trae como plantillas
+      installCRDs: false            # el chart las trae como plantillas; van en plataforma/crds/
       controller:
         # El plugin de Gateway API no viene dentro: se declara aquí, en el
         # ConfigMap argo-rollouts-config, y el controller lo descarga al

@@ -1,0 +1,20 @@
+# El proyecto de los add-ons, de las políticas y de las Application de
+# argocd/. Abre lo que el de la tienda cierra: kinds de clúster (un CNI, una
+# CRD, un ClusterRole) y cualquier Namespace. Quien escribe en argocd edita al
+# propio Argo CD: es administrador por la puerta de atrás, y por eso argocd/ y
+# plataforma/ los aprueba plataforma.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: plataforma
+  namespace: argocd
+spec:
+  description: Los add-ons del clúster, las políticas y Argo CD
+  sourceRepos:
+    - https://github.com/fjvela/gitops-tienda
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: '*'
+  clusterResourceWhitelist:
+    - group: '*'
+      kind: '*'

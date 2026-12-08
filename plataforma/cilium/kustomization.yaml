@@ -1,0 +1,13 @@
+# El CNI. Viene con el clúster —sin red no arranca ni Argo CD— y plataforma/
+# lo adopta para que su versión salga de Git: los values tienen que ser los de
+# la instalación que ya corre, o el primer sync le cambia la red al clúster.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+commonAnnotations:
+  argocd.argoproj.io/sync-wave: "-3"
+helmCharts:
+  - name: cilium
+    repo: https://helm.cilium.io
+    version: 1.20.2
+    releaseName: cilium
+    namespace: kube-system

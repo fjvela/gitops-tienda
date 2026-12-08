@@ -1,0 +1,14 @@
+# El driver CSI de los discos, el provisioner de la StorageClass fast-ssd.
+# Como el CNI, viene con el clúster y plataforma/ lo adopta. La StorageClass
+# no está aquí: es de la capa de infraestructura.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+commonAnnotations:
+  argocd.argoproj.io/sync-wave: "-3"
+helmCharts:
+  - name: aws-ebs-csi-driver
+    repo: https://kubernetes-sigs.github.io/aws-ebs-csi-driver
+    version: 2.66.0
+    releaseName: aws-ebs-csi-driver
+    namespace: kube-system
+    skipTests: true                 # el Pod de helm test no es parte de la instalación
