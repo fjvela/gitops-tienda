@@ -30,6 +30,7 @@ que no lo cambia no tiene commit: su estado es el del anterior.
 | *Promoción entre entornos* | Las imágenes viajan por `digest`: los tres overlays escriben etiqueta y huella pegadas por una arroba (`2.2.0@sha256:…`), también las de `postgres` y `redis`, y `api` llega a `pro` en `2.2.0`, la misma imagen que `dev` y `pre`. El `replacements` que copiaba la versión a la etiqueta se va, porque copiaría la arroba, y la versión se escribe al lado. Nace `renovate.json`: Renovate abre los pull requests de `dev` y no toca `pre` ni `pro`. |
 | *Secretos en un mundo declarativo* | `db-credentials` sale de Git: `base/10-config.yaml` desaparece, y cada entorno trae un `ExternalSecret` (`entornos/<entorno>/db-credentials.yaml`) que lo lee de Vault a través del `ClusterSecretStore` `vault-tienda`. En `plataforma/` entran external-secrets, con el `helmCharts` y el patch que se adelantaron en *Cómo elegir, y qué hay además*, y Reloader, que reinicia `api` cuando el Secret cambia. `.sops.yaml` pone una clave age por entorno y otra para `arranque/`, donde van los secretos del arranque, `github-token`, `gitops-tienda-auth` y `registro` cifrados y `gitops-tienda-firmas` en claro: ninguna `Application` los lee, se descifran y se aplican a mano. `CODEOWNERS` da `arranque/` y `.sops.yaml` a plataforma. |
 | *Políticas como código* | Nace `politicas/`, con las seis políticas de Kyverno del catálogo, `ValidatingPolicy` en CEL y todas en `Audit` (nada de `latest`, `requests` obligatorios, registro propio, etiquetas obligatorias, sin `hostPath` y sin `privileged`), la `MutatingPolicy` que pone `app.kubernetes.io/part-of`, y en `politicas/excepciones/` la `PolicyException` de `agent`, que lee `/var/log`. Kyverno 1.20 entra en `plataforma/kyverno/`, con las excepciones habilitadas solo en `plataforma`. La `Application` `politicas` las despliega, y la CI las pasa contra el render de los tres entornos y de la plataforma. Los overlays dicen de qué registro viene cada imagen de la tienda, con `newName: registro.example.com/tienda/…`, y `hack/pruebas/` guarda los casos de `nada-de-latest`, el del puerto del registro incluido. |
+| *Cadena de suministro* | La séptima política, `politicas/verificar-firma.yaml`, una `ImageValidatingPolicy`: exige que las imágenes de `registro.example.com/tienda/*` traigan la firma keyless de la CI de `fjvela/tienda`. Entra en `Audit`, con `mutateDigest: false`. La CI pasa a la CLI de Kyverno `--registry`. El `GitRepository` de Flux solo acepta commits firmados (`verify`, modo `HEAD`). |
 
 ## Cómo ver el estado de un capítulo
 
@@ -118,10 +119,10 @@ yq 'select(.kind == "CustomResourceDefinition")' /tmp/plataforma.yaml > /tmp/crd
 kyverno apply politicas/ --exceptions-within-policies \
   --crd-paths /tmp/crds.yaml -f hack/kyverno-namespaces.yaml \
   --resource /tmp/pro.yaml --resource /tmp/plataforma.yaml \
-  --output-dir /tmp/mutados
+  --registry --output-dir /tmp/mutados
 ```
 
-Termina así, con las seis en `Audit`:
+Termina así, con las siete en `Audit`:
 
 ```text
 pass: 100, fail: 27, warn: 0, error: 0, skip: 7
@@ -137,6 +138,8 @@ la excepción de `agent` y la mutación que no tuvo nada que poner. La CLI cuent
 como fallo también lo que está en `Audit` y sale con 1: `--audit-warn` no hace
 nada con las políticas en CEL. Por eso el workflow la pasa dos veces por
 entorno, todas para leer y solo las que estén en `Deny` para romper.
+`verificar-firma` no sale en la cuenta: mira Pods, no genera reglas para los
+controladores, y en el render no hay ningún Pod.
 
 ## Lo que no está en el repositorio
 

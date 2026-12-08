@@ -1,0 +1,45 @@
+# La única política del catálogo que sale del clúster antes de contestar: pide
+# al registro la firma de la imagen. Entra en Audit, con mutateDigest a false
+# para que Audit no cambie nada; los dos cambian juntos en el pull request que
+# la pase a Deny. Solo mira tienda, así que no necesita excluir a nadie.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: verificar-firma
+spec:
+  validationActions: [Audit]        # Deny cuando el informe esté a cero
+  failurePolicy: Fail               # si Kyverno no puede comprobar, no entra
+  evaluation:
+    background:
+      enabled: true                 # en fondo no muta, pero apunta lo que ya corre
+  autogen:
+    podControllers:
+      controllers: []               # sin esto, la misma regla para Deployment y compañía
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: tienda
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchImageReferences:
+    - glob: "registro.example.com/tienda/*"
+  validationConfigurations:
+    required: true
+    verifyDigest: true
+    mutateDigest: false             # en Audit, false; true en el mismo PR que Deny
+  attestors:
+    - name: ci                      # el nombre con el que la nombra la validación
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subject: https://github.com/fjvela/tienda/.github/workflows/publicar.yaml@refs/heads/main
+        ctlog:
+          url: https://rekor.sigstore.dev
+  validations:
+    - expression: >-
+        images.containers.map(i, verifyImageSignatures(i, [attestors.ci])).all(n, n > 0)
+      message: "La imagen no lleva la firma de la CI de la tienda."
