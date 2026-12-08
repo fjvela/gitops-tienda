@@ -33,6 +33,7 @@ images:
 patches:
   - path: api-log-level.yaml     # y el que quita replicas para el HPA
   - path: reports-bucket.yaml    # reports con esa identidad y su bucket
+  - path: sin-db.yaml            # la primaria es de la región: $patch: delete
   - target:
       group: argoproj.io
       kind: Rollout

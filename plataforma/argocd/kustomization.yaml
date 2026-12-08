@@ -15,3 +15,4 @@ patches:
   - path: argocd-cm.yaml
   - path: argocd-rbac-cm.yaml
   - path: argocd-notifications-cm.yaml
+  - path: argocd-cmd-params-cm.yaml

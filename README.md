@@ -32,6 +32,9 @@ que no lo cambia no tiene commit: su estado es el del anterior.
 | *Políticas como código* | Nace `politicas/`, con las seis políticas de Kyverno del catálogo, `ValidatingPolicy` en CEL y todas en `Audit` (nada de `latest`, `requests` obligatorios, registro propio, etiquetas obligatorias, sin `hostPath` y sin `privileged`), la `MutatingPolicy` que pone `app.kubernetes.io/part-of`, y en `politicas/excepciones/` la `PolicyException` de `agent`, que lee `/var/log`. Kyverno 1.20 entra en `plataforma/kyverno/`, con las excepciones habilitadas solo en `plataforma`. La `Application` `politicas` las despliega, y la CI las pasa contra el render de los tres entornos y de la plataforma. Los overlays dicen de qué registro viene cada imagen de la tienda, con `newName: registro.example.com/tienda/…`, y `hack/pruebas/` guarda los casos de `nada-de-latest`, el del puerto del registro incluido. |
 | *Cadena de suministro* | La séptima política, `politicas/verificar-firma.yaml`, una `ImageValidatingPolicy`: exige que las imágenes de `registro.example.com/tienda/*` traigan la firma keyless de la CI de `fjvela/tienda`. Entra en `Audit`, con `mutateDigest: false`. La CI pasa a la CLI de Kyverno `--registry`. El `GitRepository` de Flux solo acepta commits firmados (`verify`, modo `HEAD`). |
 | *Bootstrap y el huevo y la gallina* | `plataforma/` se completa y se ordena por waves, una por carpeta: el CNI y el driver CSI adoptados (-3), las CRDs de todos en `plataforma/crds/` (-2), cert-manager con `tienda-tls`, el controlador de Gateway API y external-secrets (-1), el `Gateway`, Argo Rollouts, Reloader y Kyverno (0) y Prometheus (1). Los Namespaces `plataforma` y `observabilidad` pasan de `base/` a `plataforma/`. Argo CD se gestiona a sí mismo desde `plataforma/argocd/` —base remota con el `ref` fijado, sus ConfigMaps y los dos `AppProject`—, y en `argocd/` nace la aplicación raíz con sus hijas `argocd`, `plataforma` y `politicas`. En `entornos/pro/`, `reports` recibe su ServiceAccount, `reports-sa`, con el rol de IAM, y el bucket de informes. |
+| *Flotas* | Nace `clusters/`: doce directorios, `<región>/<entorno>` en `eu-west`, `eu-central` y `us-east` por `dev`, `pre`, `pro-a` y `pro-b`, cada uno un overlay sobre su entorno; los de producción apuntan `api`, la migración y `backups` a la primaria de su región y `us-east/pro-a` pide seis réplicas de `web`. `entornos/pro/` deja de desplegar la `db` con un `$patch: delete`. En `argocd/`, `tienda-flota`, `plataforma-flota` y `politicas-flota` fabrican la tienda, la plataforma y las políticas en los doce, las dos últimas por olas, y sustituyen a `tienda-entornos` y a las `Application` `plataforma` y `politicas`. Los dos `AppProject` ganan las tres ventanas de producción, y el `CODEOWNERS`, una línea por región. |
+| *Cuando GitOps falla* | Nada: no tiene commit. Es el capítulo de los fallos, sobre el repositorio de *Flotas*. |
+| *Gobierno* | Nada: no tiene commit. El repositorio es el mismo, mirado por quien no despliega. |
 
 ## Cómo ver el estado de un capítulo
 
@@ -97,6 +100,7 @@ A mano, con lo que hay hoy:
 
 ```sh
 kustomize build entornos/pro | kubeconform -strict -ignore-missing-schemas -summary
+kustomize build clusters/eu-west/pro-a                            # lo que recibe un clúster de la flota
 kustomize build --enable-helm plataforma                          # los add-ons salen de sus charts
 diff -u <(kustomize build base) <(kustomize build entornos/pro)   # lo que pro tiene de particular
 
@@ -126,11 +130,11 @@ kyverno apply politicas/ --exceptions-within-policies \
 Termina así, con las siete en `Audit`:
 
 ```text
-pass: 122, fail: 45, warn: 0, error: 0, skip: 7
+pass: 117, fail: 44, warn: 0, error: 0, skip: 6
 ```
 
-Los 45 fallos son tres conversaciones: 25 de `registro-propio` (lo que no viene
-de `registro.example.com`: las imágenes públicas de `cache`, `db`, `backups`, el volcado de la migración y `agent`, y los
+Los 44 fallos son tres conversaciones: 24 de `registro-propio` (lo que no viene
+de `registro.example.com`: las imágenes públicas de `cache`, `backups`, el volcado de la migración y `agent`, y los
 charts de `plataforma/`), 12 de
 `requests-obligatorios` (los
 controladores de los charts de `plataforma/`) y 8 de `etiquetas-obligatorias`
@@ -162,6 +166,33 @@ raíz hereda su salud.
 Antes, mira *Lo que no está en el repositorio* y *En qué se aparta del libro*:
 la plataforma adopta un CNI y un driver CSI que tienen que ser los del clúster.
 
+Desde *Flotas*, cuánta tienda sale depende de las etiquetas del Secret con el
+que cada clúster se registró en Argo CD: `region` (`eu-west`, `eu-central` o
+`us-east`) y `entorno` (`dev`, `pre`, `pro-a` o `pro-b`). Un clúster sin
+ellas no recibe nada. Las pone quien crea el clúster; a los tres de antes hay
+que añadirles `region: eu-west`, y al de producción, `entorno: pro-a`.
+
+### Jubilar `tienda-entornos` y las `Application` `plataforma` y `politicas`
+
+Si vienes del estado de *Bootstrap y el huevo y la gallina*, el orden importa,
+porque la raíz poda lo que sale de `argocd/` y `plataforma` y `politicas`
+llevan finalizer:
+
+1. Entran `clusters/`, `tienda-flota.yaml`, `plataforma-flota.yaml` y
+   `politicas-flota.yaml`, con los Secrets de clúster ya etiquetados. Espera a
+   que las treinta y seis `Application` nuevas estén `Synced` y `Healthy`.
+2. Quita el finalizer a las viejas `plataforma` y `politicas`, para que
+   borrarlas no se lleve lo que desplegaron: `argocd app delete plataforma
+   politicas --cascade=false`, con la
+   raíz parada (`argocd app set raiz --sync-policy none`), porque si no la
+   vuelve a crear con su finalizer.
+3. Entra el commit que borra `tienda-entornos.yaml`, `plataforma.yaml` y
+   `politicas.yaml`.
+   `tienda-entornos` lleva `preserveResourcesOnDeletion`, y sus `Application`
+   no llevan finalizer: la poda las quita y deja la tienda donde está.
+4. Vuelve a encender la raíz con `argocd app set raiz --sync-policy automated
+   --auto-prune --self-heal`.
+
 ## Lo que no está en el repositorio
 
 Las credenciales no entran en Git. `db-credentials` la escribe external-secrets
@@ -178,8 +209,9 @@ que firma los *squash*, y la de quien empuje a `main` sin pasar por un pull requ
 `argocd-notifications-secret` con la clave `slack-token` (los avisos al canal
 `tienda-guardia`), y en Flux
 `flux-system` (la clave que crea `flux bootstrap`),
-`slack-webhook` y `github-webhook-token`. Lo mismo los clústeres `dev` y `pre`,
-que se registran en Argo CD con `argocd cluster add`.
+`slack-webhook` y `github-webhook-token`. Lo mismo los Secrets de los
+clústeres de la flota, que registra la capa de infraestructura con sus
+etiquetas `region` y `entorno`.
 
 La migración usa la herramienta que trae la imagen de `api`, con los ficheros
 SQL de su versión: con `args: ["migrate", "up"]` el contenedor ejecuta
@@ -252,6 +284,17 @@ dirección del `Gateway`.
 - **`verificar-firma` no sale de `Audit`.** El libro la enseña ya en
   `Enforce` y con `mutateDigest: true`, que es el paso siguiente; aquí está en
   el estado con el que entra.
+- **`tienda-flota` lleva el `ignoreDifferences` de `tienda-entornos`.** El
+  libro la enseña sin él, y entonces `selfHeal` y Argo Rollouts vuelven a
+  turnarse el peso del `HTTPRoute` y el hash de los selectores.
+- **Solo `us-east/pro-a` pide seis réplicas de `web`**, como dice el mapa del
+  libro, aunque `pro-a` y `pro-b` se reparten el tráfico de la región a partes
+  iguales. Y no hay overlay que cambie la clase de almacenamiento de
+  `eu-central`: el libro no dice cómo se llama.
+- **La ventana del viernes sigue en el `AppProject` `tienda`**, nombrando a
+  `tienda-pro`, que ya no existe: es la que el libro enseña en la salida de
+  `argocd proj windows list tienda`. Las tres nuevas están en los dos
+  proyectos, cada una con los tres patrones.
 - **La plataforma adopta un CNI y un driver CSI concretos: Cilium y el de EBS.**
   El libro no dice cuáles. Los dos se instalan con los `values` de serie, y
   adoptar es justo lo contrario: los `values` tienen que ser los de la
@@ -284,6 +327,10 @@ dirección del `Gateway`.
   no imprime el `spec` de `backups-pvc`, donde deja su volcado el Job de
   migración: aquí son 10 GiB de la clase por defecto, y `backups` corre a las
   dos.
+- **Flux no construye `plataforma/`.** Desde que los add-ons salen de sus
+  charts con `helmCharts`, la `Kustomization` `plataforma` de `flux/` no
+  renderiza: Flux no ejecuta Helm dentro de Kustomize. `flux/` se queda como la
+  dejó *Flux*, con `tienda-pro` dependiendo de ella.
 - **El `HelmRelease` y el chart siguen con `api` como Deployment.** El libro no
   vuelve a tocar `charts/tienda/` después de *Helm en profundidad*. En Flux,
   `tienda-pro` sí mira el `Rollout`, con una expresión CEL para su salud.

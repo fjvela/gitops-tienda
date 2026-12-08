@@ -8,23 +8,13 @@ spec:
   sourceRepos:
     - https://github.com/fjvela/gitops-tienda   # solo este repositorio
   destinations:
-    - server: https://kubernetes.default.svc
+    # Los doce clústeres de la flota, por el nombre con el que se registraron;
+    # qué clúster es cuál lo dicen las etiquetas de su Secret, no esta lista.
+    - name: '*'
       namespace: tienda
-    - server: https://kubernetes.default.svc
+    - name: '*'
       namespace: plataforma
-    - server: https://kubernetes.default.svc
-      namespace: observabilidad
-    - name: pre
-      namespace: tienda
-    - name: pre
-      namespace: plataforma
-    - name: pre
-      namespace: observabilidad
-    - name: dev
-      namespace: tienda
-    - name: dev
-      namespace: plataforma
-    - name: dev
+    - name: '*'
       namespace: observabilidad
     - name: dev
       namespace: 'tienda-pr-*'                  # los entornos efímeros, y solo en dev
@@ -47,5 +37,35 @@ spec:
       duration: 62h
       timeZone: Europe/Madrid
       applications:
-        - tienda-pro
+        - tienda-pro                            # la Application que Flotas jubiló
+      manualSync: true
+    # Producción, de ocho a ocho, en el huso de cada región. Las tres están
+    # también en el AppProject plataforma: una ventana solo alcanza a las
+    # Application de su proyecto.
+    - kind: deny
+      schedule: "0 8 * * 1-5"        # de ocho de la mañana a ocho de la tarde
+      duration: 12h
+      timeZone: Europe/Madrid
+      applications:
+        - tienda-eu-west-pro-*
+        - plataforma-eu-west-pro-*
+        - politicas-eu-west-pro-*
+      manualSync: true               # una persona sí puede
+    - kind: deny
+      schedule: "0 8 * * 1-5"
+      duration: 12h
+      timeZone: Europe/Berlin
+      applications:
+        - tienda-eu-central-pro-*
+        - plataforma-eu-central-pro-*
+        - politicas-eu-central-pro-*
+      manualSync: true
+    - kind: deny
+      schedule: "0 8 * * 1-5"
+      duration: 12h
+      timeZone: America/New_York
+      applications:
+        - tienda-us-east-pro-*
+        - plataforma-us-east-pro-*
+        - politicas-us-east-pro-*
       manualSync: true

@@ -1,0 +1,8 @@
+# Las sincronizaciones progresivas del ApplicationSet (el strategy de
+# plataforma-flota) no vienen encendidas: sin esto, el bloque se ignora.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cmd-params-cm
+data:
+  applicationsetcontroller.enable.progressive.syncs: "true"
