@@ -1,0 +1,36 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../entornos/pro      # producción entera, sin tocar
+patches:
+  - path: api-db-host.yaml     # la primaria de esta región
+# La migración, con su volcado, backups y reports van a la misma db que api: la
+# que acaba de poner el patch. Detrás de él, o copiarían el db de la base.
+replacements:
+  - source:
+      kind: Rollout
+      name: api
+      fieldPath: spec.template.spec.containers.[name=api].env.[name=DB_HOST].value
+    targets:
+      - select:
+          kind: Job
+        fieldPaths:
+          - spec.template.spec.containers.[name=migracion].env.[name=PGHOST].value
+          - spec.template.spec.initContainers.[name=volcado].env.[name=PGHOST].value
+      - select:
+          kind: CronJob
+          name: backups
+        fieldPaths:
+          - spec.jobTemplate.spec.template.spec.containers.[name=backups].env.[name=PGHOST].value
+      - select:
+          kind: CronJob
+          name: reports
+        fieldPaths:
+          - spec.jobTemplate.spec.template.spec.containers.[name=reports].args.1
+replicas:
+  - name: web
+    count: 6                   # el doble de tráfico en horario americano
+# El esquema de Rollout, como en entornos/pro: sin él, api-db-host.yaml
+# sustituiría la lista de contenedores de api en vez de fundirla.
+openapi:
+  path: https://raw.githubusercontent.com/argoproj/argo-schema-generator/bb3b9fcd996878aee796fa1925cf2ae4efaa585f/schema/argo_all_k8s_kustomize_schema.json

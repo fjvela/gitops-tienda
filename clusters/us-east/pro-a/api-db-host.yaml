@@ -1,0 +1,14 @@
+# clusters/us-east/pro-a/api-db-host.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: api
+  namespace: tienda
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          env:
+            - name: DB_HOST
+              value: db.us-east.tienda.internal

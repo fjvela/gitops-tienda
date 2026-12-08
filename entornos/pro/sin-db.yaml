@@ -1,0 +1,9 @@
+# Producción no despliega la db de la base: cada región tiene su primaria,
+# fuera del clúster, y api la nombra en clusters/<región>/pro-*/. Sin esto,
+# cada clúster de producción levantaría una db vacía que no usa nadie.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db
+  namespace: tienda
+$patch: delete

@@ -1,11 +1,11 @@
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
-  name: tienda-entornos
+  name: tienda-flota
   namespace: argocd
 spec:
   goTemplate: true
-  goTemplateOptions: ["missingkey=error"]   # una clave que falta es un error, no un hueco
+  goTemplateOptions: ["missingkey=error"]
   # Lo que una persona cambie a mano en syncPolicy se queda: es lo que deja
   # pausar una Application en una incidencia. El precio: un cambio de
   # syncPolicy en la plantilla no llega a las Application que ya existen.
@@ -13,31 +13,35 @@ spec:
     - jsonPointers:
         - /spec/syncPolicy
   generators:
-    - list:
-        elements:
-          - entorno: dev
-            cluster: dev
-          - entorno: pre
-            cluster: pre
-          - entorno: pro
-            cluster: in-cluster
+    - matrix:
+        generators:
+          - git:
+              repoURL: https://github.com/fjvela/gitops-tienda
+              revision: main
+              directories:
+                - path: clusters/*                  # una región por directorio
+          - clusters:
+              selector:
+                matchLabels:
+                  region: '{{.path.basename}}'      # los cuatro de esa región
   template:
     metadata:
-      name: 'tienda-{{.entorno}}'
+      name: 'tienda-{{.path.basename}}-{{.metadata.labels.entorno}}'
       labels:
-        entorno: '{{.entorno}}'             # para argocd app list -l
+        flota: tienda
+        region: '{{.path.basename}}'
+        entorno: '{{.metadata.labels.entorno}}'
     spec:
       project: tienda
       source:
         repoURL: https://github.com/fjvela/gitops-tienda
         targetRevision: main
-        path: 'entornos/{{.entorno}}'       # el overlay de cada entorno
+        path: 'clusters/{{.path.basename}}/{{.metadata.labels.entorno}}'
       destination:
-        name: '{{.cluster}}'
+        name: '{{.name}}'
         namespace: tienda
-      # Lo que escribe Argo Rollouts en objetos que sí están en Git: los pesos
-      # del HTTPRoute y el hash del selector de los dos Services. El campo
-      # exacto y nada más ancho.
+      # Lo que escribe Argo Rollouts, fuera de la comparación, como en
+      # tienda-entornos: sin esto, selfHeal y el controller se turnan el peso.
       ignoreDifferences:
         - group: gateway.networking.k8s.io
           kind: HTTPRoute
@@ -65,7 +69,4 @@ spec:
         syncOptions:
           - CreateNamespace=true
           - ServerSideApply=true
-          - RespectIgnoreDifferences=true   # y que el sync tampoco los pise
-  syncPolicy:
-    applicationsSync: create-update       # fabrica y actualiza; borrar un entorno es a mano
-    preserveResourcesOnDeletion: true     # borrar el ApplicationSet no se lleva la tienda
+          - RespectIgnoreDifferences=true

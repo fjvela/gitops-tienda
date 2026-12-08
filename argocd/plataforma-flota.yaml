@@ -1,0 +1,71 @@
+# La plataforma en los doce clústeres: la misma matriz que tienda-flota, sobre
+# plataforma/, y el cambio llega por olas, no a los doce a la vez. Sustituye a
+# la Application plataforma del bootstrap.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: plataforma-flota
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - matrix:
+        generators:
+          - git:
+              repoURL: https://github.com/fjvela/gitops-tienda
+              revision: main
+              directories:
+                - path: clusters/*                  # una región por directorio
+          - clusters:
+              selector:
+                matchLabels:
+                  region: '{{.path.basename}}'      # los cuatro de esa región
+  # Las olas: un paso del strategy cada una. No vienen encendidas: hace falta
+  # la bandera del applicationset-controller (plataforma/argocd/).
+  strategy:
+    type: RollingSync
+    rollingSync:
+      steps:
+        - matchExpressions:                    # ola 1: un solo clúster
+            - {key: entorno, operator: In, values: [dev]}
+            - {key: region, operator: In, values: [eu-west]}
+        - matchExpressions:                    # ola 2: los otros dos dev
+            - {key: entorno, operator: In, values: [dev]}
+            - {key: region, operator: NotIn, values: [eu-west]}
+        - matchExpressions:                    # ola 3: preproducción entera
+            - {key: entorno, operator: In, values: [pre]}
+        - matchExpressions:                    # ola 4: media producción…
+            - {key: entorno, operator: In, values: [pro-a]}
+          maxUpdate: 1                         # …y de región en región
+        - matchExpressions:                    # ola 5: la otra mitad
+            - {key: entorno, operator: In, values: [pro-b]}
+  template:
+    metadata:
+      name: 'plataforma-{{.path.basename}}-{{.metadata.labels.entorno}}'
+      labels:
+        flota: plataforma
+        region: '{{.path.basename}}'
+        entorno: '{{.metadata.labels.entorno}}'
+    spec:
+      project: plataforma
+      source:
+        repoURL: https://github.com/fjvela/gitops-tienda
+        targetRevision: main
+        path: plataforma
+      destination:
+        name: '{{.name}}'
+      syncPolicy:
+        automated:                     # con RollingSync, lo apaga el controller
+          prune: true
+          selfHeal: true
+        retry:
+          limit: 10
+          backoff:
+            duration: 10s
+            factor: 2
+            maxDuration: 3m
+        syncOptions:
+          - ServerSideApply=true

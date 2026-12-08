@@ -53,12 +53,14 @@ spec:
               args:
                 - |
                   # la NetworkPolicy tarda unos segundos en dejar pasar a un Pod nuevo
-                  timeout 60 sh -c 'until pg_isready -h db -q; do sleep 2; done' \
-                  && pg_dump -h db -U "$POSTGRES_USER" -Fc "$POSTGRES_DB" \
+                  timeout 60 sh -c 'until pg_isready -h "$PGHOST" -q; do sleep 2; done' \
+                  && pg_dump -h "$PGHOST" -U "$POSTGRES_USER" -Fc "$POSTGRES_DB" \
                     > /backup/backup-$(date +%Y%m%d-%H%M).dump \
                   && find /backup -name 'backup-*.dump' -mtime +7 -delete \
                   && echo "Backup completado con éxito"
               env:
+                - name: PGHOST          # producción la cambia por la primaria de su región
+                  value: db
                 - name: POSTGRES_USER
                   valueFrom:
                     secretKeyRef:

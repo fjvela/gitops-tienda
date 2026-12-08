@@ -14,6 +14,11 @@
 /arranque/          @fjvela     # @tienda/plataforma
 /.sops.yaml         @fjvela     # @tienda/plataforma: quién puede descifrar qué
 
+# Lo de cada región, quien la lleva: debajo de /clusters/, porque gana la última
+/clusters/eu-west/      @fjvela     # @tienda/eu-west
+/clusters/eu-central/   @fjvela     # @tienda/eu-central
+/clusters/us-east/      @fjvela     # @tienda/us-east
+
 # La tienda la aprueba producto
 /base/              @fjvela     # @tienda/producto
 /entornos/          @fjvela     # @tienda/producto

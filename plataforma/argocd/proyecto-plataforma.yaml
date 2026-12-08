@@ -15,6 +15,36 @@ spec:
   destinations:
     - server: https://kubernetes.default.svc
       namespace: '*'
+    - name: '*'                                 # los doce de la flota (plataforma-flota)
+      namespace: '*'
   clusterResourceWhitelist:
     - group: '*'
       kind: '*'
+  syncWindows:                                  # las mismas tres que el de la tienda
+    - kind: deny
+      schedule: "0 8 * * 1-5"        # de ocho de la mañana a ocho de la tarde
+      duration: 12h
+      timeZone: Europe/Madrid
+      applications:
+        - tienda-eu-west-pro-*
+        - plataforma-eu-west-pro-*
+        - politicas-eu-west-pro-*
+      manualSync: true               # una persona sí puede
+    - kind: deny
+      schedule: "0 8 * * 1-5"
+      duration: 12h
+      timeZone: Europe/Berlin
+      applications:
+        - tienda-eu-central-pro-*
+        - plataforma-eu-central-pro-*
+        - politicas-eu-central-pro-*
+      manualSync: true
+    - kind: deny
+      schedule: "0 8 * * 1-5"
+      duration: 12h
+      timeZone: America/New_York
+      applications:
+        - tienda-us-east-pro-*
+        - plataforma-us-east-pro-*
+        - politicas-us-east-pro-*
+      manualSync: true
