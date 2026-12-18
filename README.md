@@ -199,7 +199,7 @@ volver a cifrarlo y aplicarlo descifrado: `github-token` (el generador de pull
 requests de `tienda-pr`), `gitops-tienda-auth` (con el que Flux lee el
 repositorio) y `registro` (el del registro de imágenes, en `plataforma`).
 `gitops-tienda-firmas` va en claro, porque son claves públicas: la de GitHub,
-que firma los *squash*, y la de quien empuje a `main` sin pasar por la forja. Y hay que crear a mano en el clúster:
+que firma los *squash*, y la de quien empuje a `main` sin pasar por un pull request. Y hay que crear a mano en el clúster:
 `argocd-notifications-secret` con la clave `slack-token` (los avisos al canal
 `tienda-guardia`), y en Flux
 `flux-system` (la clave que crea `flux bootstrap`),

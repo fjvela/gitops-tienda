@@ -1,7 +1,7 @@
 # Las claves públicas con las que Flux comprueba la firma del commit de main
 # (verify del GitRepository). Son públicas: van en claro. main se fusiona con
 # squash desde GitHub, que firma con su clave web-flow; añade aquí la de cada
-# persona que empuje a main sin pasar por la forja.
+# persona que empuje a main sin pasar por un pull request.
 apiVersion: v1
 kind: Secret
 metadata:
